@@ -1,53 +1,133 @@
-// Lee la lista de pasajeros del sistema de reservas y coteja cada pase contra ella.
-const MESES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'], MES_ES = { ENE: 0, ABR: 3, AGO: 7, DIC: 11 };
-const diaDelAno = (a, m, d) => Math.round((Date.UTC(a, m, d) - Date.UTC(a, 0, 1)) / 864e5) + 1;
+// Lista KIU: datos locales. No se infieren entradas por nombre, asiento ni posición.
+const MESES_KIU = Object.freeze({JAN:1, ENE:1, FEB:2, MAR:3, APR:4, ABR:4, MAY:5, JUN:6,
+  JUL:7, AUG:8, AGO:8, SEP:9, SET:9, OCT:10, NOV:11, DEC:12, DIC:12});
+
+function fechaLista(valor) {
+  const m = /^(\d{1,2})([A-Z]{3})(\d{2})$/i.exec(valor || '');
+  if (!m) return null;
+  const mes = MESES_KIU[m[2].toUpperCase()], dia = +m[1], ano = 2000 + (+m[3]);
+  if (!mes || !dia) return null;
+  const fecha = new Date(Date.UTC(ano, mes - 1, dia));
+  if (fecha.getUTCMonth() !== mes - 1) return null;
+  return {iso: fecha.toISOString().slice(0, 10), dia: 1 + (fecha.getTime() - Date.UTC(ano, 0, 1)) / 86400000};
+}
+
+const filaLista = /^\s*(\d{1,3})\s+([A-Z])\s+([A-Z0-9]{5,6})\s+([A-Z]{2}\d*)\s+(?:([A-Z]{2})\s+)?(?:§\s*)?([\p{L}\p{M}'’ -]+\/[\p{L}\p{M}'’ -]*?)[\s.]*((?:\([^)]*\)[\s.]*)*)$/iu;
+const normalLista = s => typeof s === 'string' ? s.normalize('NFC').trim().replace(/\s+/gu, ' ').toUpperCase() : '';
+function clavePasajero(p) {
+  const reserva = normalLista(p?.reserva), nombre = normalLista(p?.nombre), ruta = normalLista(p?.ruta);
+  if (!/^[A-Z0-9]{5,6}$/.test(reserva) || !/^[A-Z]{3}-[A-Z]{3}$/.test(ruta) ||
+      !/^[^/]+\/[^/]+$/u.test(nombre)) return '';
+  return JSON.stringify([reserva, nombre, ruta]);
+}
+
 function leerLista(txt) {
-  const v = { aerolinea: '', vuelo: '', dia: 0, fecha: '', pax: [], avisos: [] }; let ruta = '', total = 0, hayTotal = false; const raras = [];
-  for (const l of txt.replace(/\u00a0/g, ' ').split(/\r?\n/)) {
-    let m = l.match(/FLT:\s*([A-Z0-9]{2})\s*0*(\d{1,4})\b/i);
-    if (m) {
-      v.aerolinea = m[1].toUpperCase(); v.vuelo = m[2]; const f = l.match(/\b(\d{1,2})([A-Z]{3})(\d{2})\b/i);
-      if (f) { const k = f[2].toUpperCase(), i = MESES.indexOf(k) < 0 ? MES_ES[k] ?? -1 : MESES.indexOf(k); if (i >= 0) { v.dia = diaDelAno(2000 + +f[3], i, +f[1]); v.fecha = f[0].toUpperCase(); } }
+  const v = {aerolinea:'', vuelo:'', dia:0, fecha:'', fechaISO:'', pax:[], avisos:[], valida:false};
+  const fatales = new Set(), identificadores = new Set(), claves = new Set(), repetidas = new Set();
+  const totalesRuta = new Map(), leidosRuta = new Map();
+  let cabecerasSinFecha = 0;
+  let ruta = '', ilegibles = 0, totales = 0, total = 0, sinRuta = 0, sinNombreCompleto = 0;
+  const lineas = typeof txt === 'string' ? txt.normalize('NFC').replace(/[\u00a0\u202f]/g, ' ').split(/\r\n?|\n/) : [];
+  for (const l of lineas) {
+    let m;
+    if (/\bFLT\s*:/i.test(l)) {
+      m = /\bFLT\s*:\s*([A-Z0-9]{2})\s*0*(\d{1,4})\b/i.exec(l);
+      if (!m || !Number(m[2])) { fatales.add('La cabecera FLT: no identifica un vuelo válido.'); continue; }
+      const aerolinea = m[1].toUpperCase(), vuelo = String(Number(m[2]));
+      if (v.vuelo && (vuelo !== v.vuelo || aerolinea !== v.aerolinea))
+        fatales.add('La lista mezcla vuelos. Importa un solo vuelo por vez.');
+      v.vuelo = vuelo; v.aerolinea = aerolinea; ruta = '';
+      const fechas = l.match(/\b\d{1,2}[A-Z]{3}\d{2}\b/gi) || [];
+      if (!fechas.length) cabecerasSinFecha++;
+      if (!fechas.length && /\b(?:\d{1,2}[A-Z]{3}\d*|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})\b/i.test(l))
+        fatales.add('No pude validar la fecha de la cabecera FLT:. Revisa la lista original.');
+      for (const raw of fechas) {
+        const f = fechaLista(raw);
+        if (!f) { fatales.add('La fecha de la cabecera FLT: no es válida.'); continue; }
+        if (v.fechaISO && v.fechaISO !== f.iso) fatales.add('La lista mezcla fechas de vuelo. Importa una sola fecha.');
+        v.fecha = raw.toUpperCase(); v.fechaISO = f.iso; v.dia = f.dia;
+      }
       continue;
     }
-    if ((m = l.match(/TTL\s.*=\s*(\d+)/i))) { total += +m[1]; hayTotal = true; continue; }
-    if ((m = l.match(/^\s*([A-Z]{3})\s*-\s*([A-Z]{3})\s*$/i))) { ruta = (m[1] + '-' + m[2]).toUpperCase(); continue; }
-    m = l.match(/^\s*(\d{1,3})\s+([A-Z])\s+([A-Z0-9]{5,6})\s+([A-Z]{2}\d*)\s+(?:([A-Z]{2})\s+)?(?:§\s*)?([A-ZÑÁÉÍÓÚÜ'’ -]+\/[A-ZÑÁÉÍÓÚÜ'’ -]*?)[\s.]*((?:\([^)]*\)[\s.]*)*)$/i);
-    if (m) v.pax.push({ n: +m[1], clase: m[2].toUpperCase(), reserva: m[3].toUpperCase(), nombre: m[6].trim().toUpperCase(), nota: m[7].replace(/[().]/g, ' ').trim().toUpperCase(), ruta, hora: 0 });
-    else if (/^\s*\d{1,3}\s+\S/.test(l) && l.includes('/')) raras.push(l.trim());
+    if ((m = /^\s*TTL\b.*?=\s*(\d+)\s*$/i.exec(l))) {
+      total += +m[1]; totales++;
+      const tramo = /\b([A-Z]{3})\s*-\s*([A-Z]{3})\b/i.exec(l);
+      if (tramo) { const k = (tramo[1] + '-' + tramo[2]).toUpperCase(); totalesRuta.set(k,(totalesRuta.get(k) || 0) + (+m[1])); }
+      continue;
+    }
+    if ((m = /^\s*([A-Z]{3})\s*-\s*([A-Z]{3})\s*$/i.exec(l))) {
+      ruta = (m[1] + '-' + m[2]).toUpperCase(); continue;
+    }
+    // Un encabezado de tramo ilegible no debe heredar la ruta de la sección anterior.
+    if (/^\s*[A-Z0-9]{2,4}\s*[-–—]\s*[A-Z0-9]{2,4}\s*$/i.test(l)) { ruta = ''; continue; }
+    m = filaLista.exec(l);
+    if (!m || +m[1] < 1 || !/[\p{L}]/u.test(m[6].split('/')[0])) {
+      if (/^\s*\d{1,4}\s+\S/.test(l)) ilegibles++;
+      continue;
+    }
+    if (!v.vuelo) fatales.add('Hay filas de pasajeros antes de la cabecera FLT:. Revisa el listado completo.');
+    const p = { n:+m[1], clase:m[2].toUpperCase(), reserva:m[3].toUpperCase(),
+      nombre:normalLista(m[6]), nota:normalLista(m[7].replace(/[().]/g,' ')), ruta, hora:0 };
+    const idFila = JSON.stringify([ruta,p.n,p.nombre,p.reserva]);
+    if (identificadores.has(idFila)) fatales.add('Hay filas idénticas repetidas. Comprueba que no hayas pegado el listado dos veces.');
+    identificadores.add(idFila);
+    const clave = clavePasajero(p);
+    if (clave) { if (claves.has(clave)) repetidas.add(clave); claves.add(clave); }
+    if (!p.ruta) sinRuta++;
+    if (!p.nombre.split('/')[1].trim()) sinNombreCompleto++;
+    leidosRuta.set(ruta, (leidosRuta.get(ruta) || 0) + 1);
+    v.pax.push(p);
   }
-  if (!v.vuelo) v.avisos.push('No encontré la línea del vuelo (FLT:). Pega la lista completa.');
-  else if (!v.dia) v.avisos.push('No encontré la fecha del vuelo. No se comprobará el día de cada pase.');
-  if (raras.length) v.avisos.push('No pude leer: ' + raras.join(' | '));
-  if (hayTotal && total !== v.pax.length) v.avisos.push(`La lista dice ${total} pasajeros y leí ${v.pax.length}. Revisa que esté completa.`);
-  v.valida = !!v.vuelo && v.pax.length > 0; return v;
+  if (cabecerasSinFecha && v.fechaISO) fatales.add('Hay cabeceras con y sin fecha. Verifica que todas las páginas correspondan al mismo día.');
+  if (!v.vuelo) fatales.add('No encontré la línea del vuelo (FLT:). Pega la lista completa.');
+  if (!v.pax.length) fatales.add('No encontré pasajeros. Revisa que hayas pegado las filas del listado.');
+  v.avisos.push(...fatales);
+  if (!v.fecha) v.avisos.push('Falta la fecha del vuelo. No se conservarán marcas al actualizar esta lista.');
+  if (sinRuta) v.avisos.push('Hay filas sin trayecto (' + sinRuta + '). Sus marcas no se trasladarán a otra lista.');
+  if (sinNombreCompleto) v.avisos.push('Hay filas sin nombre completo (' + sinNombreCompleto + '). Verifícalas manualmente.');
+  if (ilegibles) v.avisos.push('Filas de pasajeros no reconocidas: ' + ilegibles + '. Compáralas con la lista original.');
+  if (repetidas.size) v.avisos.push('Hay pasajeros con el mismo nombre, reserva y trayecto. Confirma su número de fila; sus marcas no se trasladarán.');
+  if (!totales) v.avisos.push('Falta el total (TTL). Comprueba el número de pasajeros antes de usar la lista.');
+  else if (total !== v.pax.length) v.avisos.push('La lista indica ' + total + ' pasajeros y se leyeron ' + v.pax.length + '. Comprueba que esté completa.');
+  else if ([...totalesRuta].some(([k,n]) => leidosRuta.get(k) !== n)) v.avisos.push('Los subtotales por trayecto no coinciden con las filas leídas.');
+  v.valida = fatales.size === 0;
+  return v;
 }
-const limpio = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z/]/g, '');
-const sinTitulo = s => s.trim().replace(/\s+(MR|MRS|MS|MISS|MSTR|CHD|INF)$/i, '');
-// 2 = mismo nombre; 1 = compatible (recortado o con nombres de más); 0 = otro.
-function parecido(pase, lista) {
-  const a = limpio(sinTitulo(pase)), b = limpio(sinTitulo(lista)); if (a === b) return 2; if (a.replace('/', '').length < 4) return 0;
-  // El código del pase solo guarda 20 caracteres del nombre.
-  if (pase.length >= 19 && b.startsWith(limpio(pase))) return 2;
-  return a.includes('/') && a.split('/')[1] && (b.startsWith(a) || a.startsWith(b)) ? 1 : 0;
+
+function fechaConfirmada(v) {
+  const f = fechaLista(v?.fecha);
+  return f && (!v.fechaISO || v.fechaISO === f.iso) ? f.iso : '';
 }
-function cotejar(v, pase) {
-  if (!pase) return { tipo: 'nopase' };
-  const mismoVuelo = t => t.aerolinea.toUpperCase() === v.aerolinea && t.vuelo.replace(/\D/g, '') === v.vuelo;
-  const rutas = new Set(v.pax.map(p => p.ruta).filter(Boolean)), t = pase.tramos.find(t => mismoVuelo(t) && (!v.dia || t.dia === v.dia)) || pase.tramos.find(mismoVuelo);
-  if (!t) return { tipo: 'otrovuelo', tramo: pase.tramos[0] }; if (v.dia && t.dia !== v.dia) return { tipo: 'otrafecha', tramo: t };
-  const r = (t.origen + '-' + t.destino).toUpperCase(); if (rutas.size && !rutas.has(r)) return { tipo: 'otraruta', tramo: t };
-  const L = v.pax.filter(p => !p.ruta || p.ruta === r), punt = L.map(p => ({ p, s: parecido(pase.nombre, p.nombre), r: p.reserva === t.reserva.toUpperCase() })).filter(x => x.s);
-  let c = punt.filter(x => x.r && x.s === 2); if (!c.length) c = punt.filter(x => x.r);
-  if (c.length === 1) return { tipo: c[0].p.hora ? 'repetido' : 'ok', pax: c[0].p, tramo: t };
-  if (c.length > 1) return { tipo: 'duda', motivo: 'Hay más de una persona con ese nombre en la reserva.', opciones: c.map(x => x.p), tramo: t };
-  if (punt.length) return { tipo: 'duda', motivo: 'El nombre está en la lista con otra reserva.', opciones: punt.map(x => x.p), tramo: t };
-  const g = L.filter(p => p.reserva === t.reserva.toUpperCase()); if (g.length) return { tipo: 'duda', motivo: 'La reserva está en la lista con otro nombre.', opciones: g, tramo: t };
-  return { tipo: 'nolista', tramo: t };
+function indexarPasajeros(pax) {
+  const indice = new Map();
+  for (const p of pax) {
+    const k = clavePasajero(p);
+    if (k) indice.set(k, indice.has(k) ? null : p); // Una colisión inhabilita el traslado en ambas direcciones.
+  }
+  return indice;
 }
-// Al cargar una lista corregida del mismo vuelo se conservan los que ya abordaron.
 function conservar(nueva, vieja) {
-  if (!vieja || vieja.vuelo !== nueva.vuelo || vieja.aerolinea !== nueva.aerolinea || vieja.dia !== nueva.dia) return 0; let n = 0;
-  for (const p of vieja.pax) if (p.hora) { const q = nueva.pax.find(q => !q.hora && q.reserva === p.reserva && q.nombre === p.nombre && q.ruta === p.ruta); if (q) { Object.assign(q, { hora: p.hora, silla: p.silla, manual: p.manual }); n++; } }
-  return n;
+  if (!nueva?.valida || !Array.isArray(nueva.pax) || !Array.isArray(vieja?.pax) || vieja.valida === false) return 0;
+  const marcados = vieja.pax.filter(p => Number.isSafeInteger(p?.hora) && p.hora > 0);
+  if (!marcados.length) return 0;
+  const anadirAviso = aviso => { if (!nueva.avisos.includes(aviso)) nueva.avisos.push(aviso); };
+  const mismoVuelo = nueva.aerolinea && nueva.vuelo && nueva.aerolinea === vieja.aerolinea && nueva.vuelo === vieja.vuelo;
+  const fecha = fechaConfirmada(nueva);
+  if (!mismoVuelo || !fecha || fecha !== fechaConfirmada(vieja)) {
+    anadirAviso('Las marcas anteriores no se trasladaron: el vuelo o la fecha completa no coinciden o no se pueden verificar.');
+    return 0;
+  }
+  const previos = indexarPasajeros(vieja.pax), actuales = indexarPasajeros(nueva.pax);
+  let conservados = 0, sinCorrespondencia = 0;
+  for (const p of marcados) {
+    const k = clavePasajero(p), q = actuales.get(k);
+    if (previos.get(k) !== p || !q) { sinCorrespondencia++; continue; }
+    if (q.hora) continue;
+    q.hora = p.hora;
+    if (typeof p.manual === 'boolean') q.manual = p.manual;
+    if (typeof p.silla === 'string' && p.silla) q.silla = p.silla;
+    conservados++;
+  }
+  if (sinCorrespondencia) anadirAviso('Marcas previas sin coincidencia única: ' + sinCorrespondencia + '. Verifica esos ingresos manualmente.');
+  return conservados;
 }

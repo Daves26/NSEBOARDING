@@ -1,43 +1,47 @@
-# NSEBOARDING
+# NS Boarding · Lista de abordaje
 
-[Abrir el lector en GitHub Pages](https://daves26.github.io/NSEBOARDING/)
+Una checklist manual para el personal de puerta. Carga el listado de pasajeros que ya utilizas y marca a cada persona cuando ingrese. La aplicación no lee pasabordos ni códigos de barras y no pide acceso a la cámara. Una marca registra tu acción, no comprueba la identidad ni autoriza el abordaje.
 
-Lector de pases de abordar PDF417 y control de abordaje. Interpreta los datos IATA BCBP, coteja los pases con una lista de pasajeros y permite exportar los resultados en CSV.
+## Uso en puerta
 
-## Uso
+1. Abre `lector-pdf417.html` en el navegador. **El nombre del archivo se conserva por compatibilidad** con las copias locales anteriores; ahora contiene la checklist.
+2. Pega el listado del vuelo o importa el archivo de texto (.txt) con el formato habitual. Revisa que el vuelo y el número de pasajeros coincidan con el manifiesto antes de empezar.
+3. Busca a la persona y distingue a quienes comparten nombre por los datos de su fila. Marca su ingreso solamente cuando corresponda. Si marcas la fila equivocada, corrige ese registro.
+4. Revisa los pendientes y los abordados al terminar. Si necesitas conservar el resultado, exporta el CSV antes de borrar el vuelo.
 
-Abre la web por HTTPS para usar la cámara del teléfono. También puedes abrir `lector-pdf417.html` en Chrome o Edge en el computador sin conexión.
+### Datos y trabajo sin conexión
 
-La lectura se procesa en el navegador. La lista de abordaje se guarda en ese navegador y no se sincroniza entre dispositivos. En un equipo compartido, borra el vuelo al terminar y protege los CSV descargados. Usa solo datos ficticios en el repositorio.
+La aplicación ya generada es un único HTML con su código y sus fuentes incluidos. Abre una copia en Chrome o Edge para usarla sin internet, incluso si GitHub Pages no está disponible. Haz primero una prueba con un vuelo ficticio en el navegador y el equipo que vas a utilizar.
+
+El listado y las marcas se guardan localmente en el navegador, con una vigencia de 48 horas desde el último guardado. La aplicación descarta un vuelo vencido al comprobar su vigencia; si el navegador está cerrado, el borrado no se ejecuta en segundo plano. **No hay sincronización entre puertas, dispositivos, navegadores ni perfiles**. Usa un solo puesto para cada lista. Si el navegador bloquea o borra el almacenamiento (por ejemplo, en modo privado), no cuentes con recuperar los datos tras cerrar la página. Las reglas de almacenamiento pueden variar para archivos locales.
+
+En equipos compartidos, borra el vuelo al terminar. Los CSV exportados no caducan con el listado: protégelos o elimínalos según el procedimiento interno. Para pruebas, capturas e incidencias de GitHub usa exclusivamente datos ficticios.
 
 ## Desarrollo
 
-Con Node.js 24 y npm, ejecuta desde la raíz del proyecto
+Con Node.js 24 y npm, desde la raíz:
 
 ```sh
 cd fuente
 npm ci
-npm run build
-node prueba-bcbp.mjs
-node prueba-abordaje.mjs
-node unidad.mjs
 npm test
+npm run build
 ```
 
-Modifica los archivos de `fuente/` y regenera `lector-pdf417.html` antes de guardar los cambios en Git.
+Edita los archivos de `fuente/`, no el HTML generado. La compilación guarda `lector-pdf417.html` en la raíz. Inclúyelo con los cambios de código; la fuente Atkinson Hyperlegible y su licencia OFL están incorporadas al archivo.
 
-## GitHub Pages
+### Pruebas de interfaz (opcional)
 
-La rama `gh-pages` contiene el archivo generado `lector-pdf417.html` con el nombre `index.html` y un marcador `.nojekyll`. La aplicación se sirve por HTTPS. Los archivos de desarrollo y las pruebas se mantienen en `main`.
+Con Python y Playwright puedes repetir las pruebas de navegador tras compilar. Ejecuta desde `fuente/`:
 
-Para publicar una nueva versión, primero compila el lector y guarda los cambios en `main`. Desde la raíz del repositorio, usa PowerShell para actualizar la rama de publicación en una carpeta de trabajo independiente.
-
-```powershell
-git push origin main
-git worktree add ../NSEBOARDING-pages gh-pages
-Copy-Item -LiteralPath lector-pdf417.html -Destination ../NSEBOARDING-pages/index.html
-git -C ../NSEBOARDING-pages add index.html
-git -C ../NSEBOARDING-pages commit -m "Actualiza el lector"
-git -C ../NSEBOARDING-pages push origin gh-pages
-git worktree remove ../NSEBOARDING-pages
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python prueba-interfaz.py
 ```
+
+El arnés genera exclusivamente datos ficticios y usa un servidor local; bloquea las peticiones externas. Guarda las capturas y el informe en una carpeta temporal que indica al inicio (puedes elegirla con `--out`).
+
+## Publicación
+
+La [instancia de GitHub Pages](https://daves26.github.io/NSEBOARDING/) se publica por separado desde `gh-pages`: allí el HTML compilado se llama `index.html`. Una rama de revisión o una compilación local no actualiza esa instancia. Antes de publicar, verifica con un listado ficticio la carga, el marcado, la corrección de una marca, la recuperación al recargar y la exportación.

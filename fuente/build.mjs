@@ -1,7 +1,31 @@
-// Une todo en un solo archivo: ../lector-pdf417.html
-import {readFileSync as f,writeFileSync} from 'fs';const t=n=>f(n,'utf8');
-const w=[t('node_modules/zxing-wasm/dist/iife/reader/index.js'),...['patrones.js','mejoras.js','modelo.js','motor.js','trabajador.js'].map(t)].join('\n').replace(/<\/script/gi,'<\\/script');
-const pon=(s,k,v)=>{if(!s.includes(k))throw Error('falta '+k);return s.split(k).join(v)};
-let h=t('pagina.html');h=pon(h,'/*BCBP*/',t('bcbp.js'));h=pon(h,'/*ABORDAJE*/',t('abordaje.js'));h=pon(h,'/*APP*/',t('app.js'));h=pon(h,'/*VUELO*/',t('vuelo.js'));h=pon(h,'/*TRABAJADOR*/',w);h=pon(h,'/*WASM*/',f('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm').toString('base64'));
-for(const p of [400,700])h=pon(h,`/*LETRA${p}*/`,f(`node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-${p}-normal.woff2`).toString('base64'));
-writeFileSync('../lector-pdf417.html',h);console.log('lector-pdf417.html',(h.length/1e6).toFixed(2)+' MB');
+// Construye un único HTML autónomo a partir de los módulos y las fuentes locales.
+import { readFile, writeFile } from "node:fs/promises";
+
+const local = (path) => new URL(path, import.meta.url);
+const texto = (path) => readFile(local(path), "utf8");
+const fuente = "node_modules/@fontsource/atkinson-hyperlegible/";
+const salida = "../lector-pdf417.html"; // Nombre histórico: también se usa en copias offline.
+const [plantilla, abordaje, app, vuelo, normal, negrita, licencia] = await Promise.all([
+  texto("pagina.html"), texto("abordaje.js"), texto("app.js"), texto("vuelo.js"),
+  readFile(local(fuente + "files/atkinson-hyperlegible-latin-400-normal.woff2")),
+  readFile(local(fuente + "files/atkinson-hyperlegible-latin-700-normal.woff2")),
+  texto(fuente + "LICENSE")
+]);
+
+// Impide que los datos de un módulo terminen accidentalmente su <script>.
+const guion = (s) => s.replace(/<\/script/gi, "<\\/script");
+const piezas = {
+  ABORDAJE: guion("/* Atkinson Hyperlegible (OFL-1.1)\n" + licencia.replaceAll("*/", "* /") + "\n*/\n" + abordaje),
+  APP: guion(app),
+  VUELO: guion(vuelo),
+  LETRA400: normal.toString("base64"),
+  LETRA700: negrita.toString("base64")
+};
+for (const nombre of Object.keys(piezas)) {
+  if (plantilla.split("/*" + nombre + "*/").length !== 2)
+    throw new Error("Se esperaba un marcador único: " + nombre);
+}
+// La sustitución en una pasada no vuelve a interpretar el contenido insertado.
+const html = plantilla.replace(/\/\*(ABORDAJE|APP|VUELO|LETRA400|LETRA700)\*\//g, (_, nombre) => piezas[nombre]);
+await writeFile(local(salida), html);
+console.log("Generado lector-pdf417.html (" + Buffer.byteLength(html) + " bytes).");
