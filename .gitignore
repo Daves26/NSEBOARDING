@@ -1,7 +1,6 @@
 .claude/
 CLAUDE.md
 skills-lock.json
-.vercel/
 node_modules/
 fuente/cache/
 dist/

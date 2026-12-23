@@ -1,6 +1,0 @@
-{
-  "framework": null,
-  "installCommand": "npm ci --prefix fuente --include=dev",
-  "buildCommand": "npm run build --prefix fuente && mkdir -p dist && cp lector-pdf417.html dist/index.html",
-  "outputDirectory": "dist"
-}

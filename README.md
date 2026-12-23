@@ -24,6 +24,6 @@ npm test
 
 Modifica los archivos de `fuente/` y regenera `lector-pdf417.html` antes de guardar los cambios en Git.
 
-## Vercel
+## GitHub Pages
 
-El directorio raíz del proyecto es la raíz del repositorio. Vercel usa `vercel.json` para instalar las dependencias bloqueadas en `fuente/package-lock.json`, reconstruir el HTML y publicar únicamente `dist/index.html`.
+La rama `gh-pages` contiene el archivo generado `lector-pdf417.html` con el nombre `index.html` y un marcador `.nojekyll`. La aplicación se sirve por HTTPS. Los archivos de desarrollo y las pruebas se mantienen en `main`.
