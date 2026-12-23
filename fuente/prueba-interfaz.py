@@ -53,7 +53,8 @@ def paste(pg,txt=fixture,ok=True):
  sel(pg,'textoLista').fill(txt);sel(pg,'usarLista').click()
  if ok:confirm(pg);expect(sel(pg,'tablero')).to_be_visible()
 def allrows(pg):sel(pg,'f-todos').click(); return pg.locator('li.pasajero')
-def open_import(pg):sel(pg,'otraLista').click();expect(sel(pg,'textoLista')).to_be_visible()
+def option(pg,id):sel(pg,'abrirOpciones').click();sel(pg,id).click()
+def open_import(pg):option(pg,'otraLista');expect(sel(pg,'textoLista')).to_be_visible()
 def rows(pg):return pg.locator('li.pasajero')
 def mark(row):return row.locator('button.marca')
 def boarded(pg):return pg.locator('li.pasajero button.marca[aria-pressed="true"]')
@@ -86,7 +87,7 @@ def homonimos_ruta_y_reserva():
 def archivo_txt():
  pg=newpg()
  sel(pg,'archivoLista').set_input_files({'name':'manifiesto-ficticio.txt','mimeType':'text/plain','buffer':fixture.encode()})
- expect(dialog(pg)).to_be_visible();confirm(pg,True);expect(allrows(pg)).to_have_count(6)
+ expect(sel(pg,'tablero')).to_be_visible();expect(dialog(pg)).not_to_be_visible();expect(allrows(pg)).to_have_count(6)
 @register
 def corregir_y_reemplazar():
  pg=newpg();paste(pg);r=allrows(pg);mark(r.first).click()
@@ -106,9 +107,9 @@ def doble_pestana_y_borrado():
   mark(rows(b).nth(1)).click()
   b.reload()
  allrows(b);expect(mark(rows(b).first)).to_have_attribute('aria-pressed','true')
- sel(b,'cerrarVuelo').click();expect(dialog(b)).to_be_visible();sel(b,'confirmarNo').click();expect(dialog(b)).not_to_be_visible()
+ option(b,'cerrarVuelo');expect(dialog(b)).to_be_visible();sel(b,'confirmarNo').click();expect(dialog(b)).not_to_be_visible()
  b.reload();allrows(b);expect(mark(rows(b).first)).to_have_attribute('aria-pressed','true')
- sel(b,'cerrarVuelo').click();confirm(b,True);expect(sel(b,'textoLista')).to_be_visible()
+ option(b,'cerrarVuelo');confirm(b,True);expect(sel(b,'textoLista')).to_be_visible()
  a.wait_for_timeout(150)
  if sel(a,'tablero').is_visible():
   if rows(a).count():mark(rows(a).nth(1)).click()
@@ -117,7 +118,7 @@ def doble_pestana_y_borrado():
 def csv():
  pg=newpg(); malicious=fixture.replace('(CHD)','(=1+1)')
  paste(pg,malicious);allrows(pg);mark(rows(pg).first).click()
- with pg.expect_download() as d:sel(pg,'csvVuelo').click()
+ with pg.expect_download() as d:option(pg,'csvVuelo')
  dl=d.value;out=args.out/'vuelo-ficticio.csv';dl.save_as(str(out))
  s=out.read_text(encoding='utf-8-sig');dialect=csvmod.Sniffer().sniff(s[:150],delimiters=',;\t')
  cells=list(csvmod.reader(io.StringIO(s),dialect))
@@ -130,7 +131,7 @@ def tres_anchos():
   pg=newpg();pg.set_viewport_size({'width':w,'height':h});overflow(pg);paste(pg);allrows(pg);overflow(pg)
   boxes=pg.locator('button.marca').evaluate_all('(a)=>a.map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height}))')
   assert all(b['w']>=24 and b['h']>=24 for b in boxes),boxes
-  capture(pg,'checklist-'+str(w));sel(pg,'cerrarVuelo').click();expect(dialog(pg)).to_be_visible();overflow(pg);pg.keyboard.press('Escape');expect(dialog(pg)).not_to_be_visible();sel(pg,'cerrarVuelo').click();confirm(pg,True);expect(sel(pg,'textoLista')).to_be_visible();pg.close();pages.remove(pg)
+  mark(rows(pg).nth(1)).click();expect(boarded(pg)).to_have_count(1);capture(pg,'checklist-'+str(w));option(pg,'cerrarVuelo');expect(dialog(pg)).to_be_visible();overflow(pg);pg.keyboard.press('Escape');expect(dialog(pg)).not_to_be_visible();option(pg,'cerrarVuelo');confirm(pg,True);expect(sel(pg,'textoLista')).to_be_visible();pg.close();pages.remove(pg)
 @register
 def pegado_invalido_y_sin_camara():
  pg=newpg();paste(pg,'ESTO NO ES UN LISTADO',False);expect(sel(pg,'tablero')).not_to_be_visible();expect(sel(pg,'errorLista')).to_be_visible()
@@ -173,6 +174,37 @@ def fallo_guardado_no_confirma():
  mark(r.first).press('Enter');expect(sel(pg,'estado')).to_contain_text('No se pudo guardar')
  expect(boarded(pg)).to_have_count(0);pg.reload();allrows(pg);expect(boarded(pg)).to_have_count(0)
 
+@register
+def lista_con_avisos_pide_revision():
+ pg=newpg();paste(pg,fixture.replace('ABS =   6','ABS =   7'),False)
+ expect(dialog(pg)).to_be_visible();expect(sel(pg,'confirmarTexto')).to_contain_text('indica 7');expect(sel(pg,'tablero')).not_to_be_visible()
+ sel(pg,'confirmarNo').click();expect(sel(pg,'textoLista')).to_have_value(re.compile('FLT:'))
+@register
+def fila_entera_marca_y_solo_el_circulo_quita():
+ pg=newpg();paste(pg);r=allrows(pg)
+ r.nth(1).locator('.informacion').click(force=True);expect(boarded(pg)).to_have_count(1)
+ pg.wait_for_timeout(500);r.nth(1).locator('.informacion').click();expect(boarded(pg)).to_have_count(1)
+ mark(r.nth(1)).click();expect(boarded(pg)).to_have_count(0)
+@register
+def familia_en_busqueda():
+ pg=newpg();paste(pg);s=sel(pg,'buscarPasajero');s.fill('ccccc3');expect(rows(pg)).to_have_count(2)
+ s.press('Enter');expect(boarded(pg)).to_have_count(0);assert pg.evaluate("document.activeElement.matches('.marca')")
+ pg.keyboard.press('Enter');expect(rows(pg)).to_have_count(1);expect(s).to_have_value('ccccc3')
+ pg.keyboard.press('Enter');expect(s).to_have_value('');expect(rows(pg)).to_have_count(4)
+ s.fill('camilo');expect(rows(pg)).to_have_count(0);expect(pg.locator('.nadie')).to_contain_text('ya está a bordo')
+ pg.locator('.nadie button').click();expect(rows(pg)).to_have_count(1);expect(boarded(pg)).to_have_count(1)
+@register
+def mensaje_no_mueve_la_lista_y_barra_fija():
+ pg=newpg();larga=fixture.split('    1 ')[0]+''.join('  %3d   V  Z%05d HK ET   FICTICIO%s/PERSONA %s.......\n'%(n,n,chr(65+n%26)*3,chr(65+n//26)) for n in range(1,51))+' TTL LPZ-EOH ABS = 50'
+ paste(pg,larga);allrows(pg);expect(rows(pg)).to_have_count(50);antes=rows(pg).nth(2).bounding_box()['y'];mark(rows(pg).first).click()
+ expect(sel(pg,'deshacerBoton')).to_be_visible();assert rows(pg).nth(2).bounding_box()['y']==antes
+ pg.evaluate('scrollTo(0,document.body.scrollHeight)');pg.wait_for_timeout(100)
+ assert abs(sel(pg,'fija').bounding_box()['y'])<1
+ # El último pasajero no queda tapado por el mensaje.
+ fin=rows(pg).last.bounding_box();assert fin['y']+fin['height']<=sel(pg,'mensaje').bounding_box()['y'],fin
+ sel(pg,'buscarPasajero').fill('Z00031');expect(rows(pg)).to_have_count(1)
+ barra=sel(pg,'fija').bounding_box();assert rows(pg).first.bounding_box()['y']>=barra['y']+barra['height']-2
+
 
 @register
 def contraste_controles():
@@ -188,10 +220,14 @@ def contraste_controles():
  ratios=[]
  for scheme in ['light','dark']:
   pg.emulate_media(color_scheme=scheme)
+  # Solo modo claro, aunque el sistema esté en oscuro.
+  assert pg.evaluate("getComputedStyle(document.body).backgroundColor")=='rgb(255, 255, 255)'
   for id in ['f-todos','f-faltan','otraLista']:
-   btn=sel(pg,id);btn.hover();ratio=contraste(btn)
+   if id=='otraLista':sel(pg,'abrirOpciones').click()
+   btn=sel(pg,id);btn.hover();pg.wait_for_timeout(200);ratio=contraste(btn)
    ratios.append({'color':scheme,'control':id,'ratio':round(ratio,2)})
    assert ratio>=4.5,ratios[-1]
+  pg.keyboard.press('Escape');expect(sel(pg,'otraLista')).not_to_be_visible()
  current['hover']=ratios
 
 with sync_playwright() as pw:

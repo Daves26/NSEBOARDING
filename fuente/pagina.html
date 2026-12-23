@@ -3,132 +3,161 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>Control de abordaje · NSE Boarding</title>
+<meta name="color-scheme" content="only light">
+<title>NSE Boarding, control de abordaje</title>
 <style>
-@font-face{font-family:Atkinson;src:url(data:font/woff2;base64,/*LETRA400*/) format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:Atkinson;src:url(data:font/woff2;base64,/*LETRA700*/) format('woff2');font-style:normal;font-weight:700;font-display:swap}
-:root{color-scheme:light;--bg:#f3f5f5;--panel:#fff;--text:#142b32;--muted:#425d64;--line:#c8d3d4;--field:#73878a;--accent:#006558;--on:#fff;--tint:#e3f3ed;--navy:#132f36;--focus:#075da8;--warn:#694900;--warnbg:#fff4d9;--error:#992e27;--errorbg:#fff0ed;--shadow:0 2px 7px #152b3210}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a1d;--panel:#17282d;--text:#e8f2f0;--muted:#b3c6c8;--line:#3e555a;--field:#7b969a;--accent:#85dfc3;--on:#112c28;--tint:#203c37;--navy:#122d32;--focus:#94d5ff;--warn:#ffe6a1;--warnbg:#40351b;--error:#ffb2a7;--errorbg:#412b29;--shadow:none}}
-*{box-sizing:border-box}
-html{font:100%/1.45 Atkinson,system-ui,sans-serif;-webkit-text-size-adjust:100%}
-body{margin:0;color:var(--text);background:var(--bg)}
-h1,h2,h3,p,ul{margin:0}
-button,input,textarea{font:inherit}
-button,.file-label{min-height:44px;border:1px solid var(--field);padding:.55rem .95rem;border-radius:.55rem;background:var(--panel);color:var(--text);font-weight:700;cursor:pointer;touch-action:manipulation}
-button:disabled{opacity:.64;cursor:not-allowed}
-button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,.file-label:focus-within{outline:3px solid var(--focus);outline-offset:3px}
-button:not(:disabled):hover,.file-label:hover{border-color:var(--accent);background:var(--tint)}
-.primary,button.primary:hover{background:var(--accent);border-color:var(--accent);color:var(--on)}
+@font-face{font-family:Atkinson;src:url(data:font/woff2;base64,/*LETRA400*/) format('woff2');font-weight:400}
+@font-face{font-family:Atkinson;src:url(data:font/woff2;base64,/*LETRA700*/) format('woff2');font-weight:700}
+/* Solo modo claro. Azul: acción principal. Verde: a bordo. Amarillo: revisar. Rojo: error o borrado. */
+:root{color-scheme:only light;--fondo:#fff;--suave:#f4f5f7;--linea:#e2e5e9;--borde:#868e99;--tinta:#14181f;--gris:#59616d;--azul:#1e3a8a;--azul2:#172e6e;--si:#0b6b43;--no:#b91c1c;--no2:#961616;--aviso:#fff4cc;--error:#fdecec;--r:.5rem}
+*{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-.skip{position:fixed;z-index:10;left:1rem;top:-6rem;background:var(--panel);color:var(--text);padding:.8rem}
-.skip:focus{top:.6rem}
-header{background:var(--navy);color:#f4fcf9;border-bottom:3px solid #47b39b}
-.shell{width:min(100%,60rem);margin:auto;padding-inline:clamp(.8rem,4vw,2rem)}
-.brandbar{display:flex;align-items:center;gap:.65rem;min-height:3.9rem}
-.brand-icon{width:2rem;height:2rem;padding:.32rem;color:#9fe3cd;border:1px solid #658a82;border-radius:.45rem;flex:none}
-.brand{font-size:1.1rem;font-weight:700;letter-spacing:.015em}
-main{padding-block:clamp(1.15rem,3vw,2.5rem) 3rem}
-main:focus{outline:none}
-h1{font-size:clamp(1.65rem,4vw,2.2rem);line-height:1.13;letter-spacing:-.035em}
-.intro{color:var(--muted);margin-top:.35rem;max-width:50rem}
-.card{margin-top:1.1rem;background:var(--panel);border:1px solid var(--line);border-radius:1rem;box-shadow:var(--shadow);padding:clamp(.9rem,3vw,1.65rem)}
-h2{font-size:clamp(1.25rem,3vw,1.55rem);letter-spacing:-.025em;line-height:1.22}
-h3{font-size:1.05rem}
-.tag{color:var(--accent);font-weight:700;letter-spacing:.085em;text-transform:uppercase;font-size:.75rem;margin-bottom:.3rem}
-.helper,footer{color:var(--muted);font-size:.95rem}
-label:not(.file-label){display:block;font-weight:700}
-.field{margin-top:1rem}
-textarea,input[type=search]{width:100%;border:1px solid var(--field);border-radius:.5rem;color:var(--text);background:var(--panel);padding:.65rem .8rem;margin-top:.35rem;min-height:44px}
-textarea{font:normal .95rem/1.5 ui-monospace,monospace;resize:vertical;min-height:8rem}
-input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
-.actions{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;margin-top:1rem}
-.file-label{position:relative;display:inline-flex;align-items:center;justify-content:center}
-.file-label input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.hint{border-top:1px solid var(--line);margin-top:1.1rem;padding-top:.8rem}
-#estado:not(:empty){margin-top:.9rem;padding:.65rem .85rem;background:var(--tint);border-left:3px solid var(--accent);overflow-wrap:anywhere}
-.alert{margin-top:.7rem;padding:.7rem .9rem;border-radius:.45rem;overflow-wrap:anywhere;color:var(--warn);background:var(--warnbg);white-space:pre-line}
-#errorLista{color:var(--error);background:var(--errorbg)}
-.flight{display:flex;align-items:baseline;justify-content:space-between;gap:.35rem 1rem;flex-wrap:wrap}
-#vueloTitulo{overflow-wrap:anywhere}
-#vueloFecha,#vueloCuenta{font-variant-numeric:tabular-nums}
-#vueloCuenta{font-weight:700;margin-top:.65rem}
-.track{height:.45rem;border-radius:2rem;overflow:hidden;background:var(--line);margin-top:.4rem}
-#barra{display:block;width:100%;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
-.searchbox{display:flex;align-items:center;gap:.5rem;margin-top:.35rem}
-.searchbox input{min-width:0;flex:1;margin:0}
-.filters{margin:.8rem 0;display:flex;flex-wrap:wrap;gap:.35rem}
-.filters button{font-size:.92rem;min-width:4rem;flex:0 1 auto;padding-inline:.75rem}
-.filters button[aria-pressed=true],.filters button[aria-pressed=true]:hover,.filters button[aria-pressed=true]:focus-visible{background:var(--text);border-color:var(--text);color:var(--panel)}
-.undo{display:flex;align-items:center;justify-content:space-between;gap:.5rem;background:var(--tint);border:1px solid var(--accent);border-radius:.65rem;padding:.4rem .6rem;margin:.65rem 0}
-.undo span{overflow-wrap:anywhere}
-#pasajeros{list-style:none;padding:0;border-top:1px solid var(--line)}
-#pasajeros li{border-bottom:1px solid var(--line);padding:.72rem .1rem}
-.pasajero{display:grid;align-items:center;grid-template-columns:minmax(2.15rem,auto) minmax(0,1fr) auto;gap:.7rem}
-.numero{font-variant-numeric:tabular-nums;text-align:center;color:var(--muted);font-weight:700}
-.informacion{min-width:0;overflow-wrap:anywhere}
-.informacion b{display:block;font-size:1.02rem}
-.informacion span{display:block;color:var(--muted);font-size:.91rem}
-.marca{color:var(--accent);border-color:var(--accent);white-space:normal;max-width:12rem}
-.marca[aria-pressed=true]{background:var(--tint)}
-.nadie,#pasajeros .vacia{color:var(--muted);padding:1rem 0}
-#cerrarVuelo{color:var(--error)}
-.more{margin-top:1.1rem;color:var(--muted);font-weight:700}
-footer{padding-top:1rem}
-dialog{padding:1.35rem;max-width:min(calc(100vw - 2rem),31rem);border:1px solid var(--field);background:var(--panel);color:var(--text);border-radius:.85rem;box-shadow:0 12px 40px #101a1d44}
-dialog::backdrop{background:#101d22a8}
-#confirmarTexto{margin-top:.65rem;overflow-wrap:anywhere;white-space:pre-line}
-@media(max-width:34rem){.brandbar{min-height:3.25rem}.actions>button,.actions>.file-label{flex:1 1 auto}.pasajero{grid-template-columns:1.9rem minmax(0,1fr) auto;gap:.4rem}.marca{max-width:7.4rem;padding:.45rem .55rem}.filters button{flex:1;padding:.45rem .35rem}.undo span{font-size:.93rem}}
-@media(max-width:34rem){
-  main:has(#tablero:not([hidden])){padding-top:.8rem}
-  main:has(#tablero:not([hidden])) .intro{display:none}
-  main:has(#tablero:not([hidden])) h1{font-size:1.45rem}
-  main:has(#tablero:not([hidden])) #estado:not(:empty){margin-top:.5rem;padding:.45rem .65rem;font-size:.875rem;line-height:1.35}
-  #tablero{margin-top:.7rem;padding:.75rem}
-  #tablero>.tag{display:none}
-  #tablero .flight{gap:.2rem .75rem}
-  #tablero #vueloFecha{font-size:.9rem}
-  #tablero #vueloCuenta{margin-top:.4rem;font-size:.95rem}
-  #tablero .field{margin-top:.7rem}
-  .filters{gap:.28rem;margin:.5rem 0}
-  .filters button{min-width:0;flex:1 1 0;padding:.4rem .2rem;font-size:.875rem;overflow-wrap:anywhere}
-}
-@media(max-width:21.5rem){.pasajero{grid-template-columns:1.7rem minmax(0,1fr)}.pasajero .marca{grid-column:2;justify-self:start;max-width:none}.intro,.helper{font-size:.9rem}}
+html{-webkit-text-size-adjust:100%;scroll-padding:9rem 0 7rem}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:1.0625rem/1.5 Atkinson,system-ui,sans-serif}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}
+h1{font-size:1.1875rem;line-height:1.3}
+h2{font-size:1.3125rem;line-height:1.25;text-wrap:balance}
+h2:focus{outline:none}
+svg{display:block;width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nota{color:var(--gris);font-size:.9375rem;max-width:62ch}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hoja{width:min(100%,46rem);margin:auto;padding-inline:clamp(1rem,4vw,2rem)}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.5rem}
+main{padding-bottom:calc(7rem + env(safe-area-inset-bottom))}
+
+button,.boton{font:inherit;color:inherit;min-height:3rem;padding:.6rem 1.1rem;border:1px solid var(--borde);border-radius:var(--r);background:var(--fondo);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;text-align:center;touch-action:manipulation;transition:background-color .15s,border-color .15s}
+button:hover,.boton:hover{background:var(--suave)}
+button:active,.boton:active{background:var(--linea)}
+button:disabled{opacity:.5;cursor:default}
+.fuerte{background:var(--azul);border-color:var(--azul);color:#fff;font-weight:700}
+.fuerte:hover,.fuerte:active{background:var(--azul2)}
+.fuerte.peligro{background:var(--no);border-color:var(--no)}.fuerte.peligro:hover,.fuerte.peligro:active{background:var(--no2)}
+:focus-visible,.boton:focus-within{outline:3px solid var(--azul);outline-offset:2px}
+.boton{position:relative}
+.boton input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.mandos{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+
+.menu{position:relative}
+.menu summary{list-style:none;min-height:3rem;padding:.6rem .25rem .6rem .75rem;margin-right:-.25rem;display:flex;align-items:center;gap:.35rem;color:var(--azul);cursor:pointer;border-radius:var(--r)}
+.menu summary::-webkit-details-marker{display:none}
+.menu summary svg{transition:transform .15s}.menu[open] summary svg{transform:rotate(180deg)}
+.menu div{position:absolute;z-index:4;right:0;top:calc(100% + .25rem);width:15rem;background:#fff;border:1px solid var(--linea);border-radius:.75rem;padding:.375rem;display:grid;box-shadow:0 8px 24px rgba(20,24,31,.12)}
+.menu div button{border-color:transparent;justify-content:flex-start;text-align:left}
+#cerrarVuelo{color:var(--no)}
+
+#carga{display:grid;gap:1rem;padding-top:.5rem}
+textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding:.75rem;font:1rem/1.4 Consolas,"Roboto Mono",monospace;white-space:pre;overflow:auto;resize:vertical;color:inherit;background:#fff}
+.aviso{background:var(--aviso);border-radius:var(--r);padding:.75rem .9rem;overflow-wrap:anywhere;white-space:pre-line}
+#errorLista{background:var(--error);color:var(--no)}
+
+.vuelo{display:grid;gap:.6rem;padding-bottom:.25rem}
+.fila{display:flex;flex-wrap:wrap;gap:.25rem 1rem;align-items:baseline;justify-content:space-between}
+.fila span{color:var(--gris)}
+.cuenta{font-size:clamp(2rem,6vw,2.625rem);line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+.riel{height:.375rem;border-radius:1rem;background:var(--linea);overflow:hidden}
+.riel i{display:block;height:100%;background:var(--si);transform:scaleX(0);transform-origin:left;transition:transform .2s ease-out}
+
+/* Buscar y filtrar siguen a mano al bajar por la lista. */
+.fija{position:sticky;top:0;z-index:2;background:var(--fondo);display:grid;gap:.5rem;padding-block:.75rem;margin-inline:-.25rem;padding-inline:.25rem;border-bottom:1px solid var(--linea)}
+.buscar{position:relative}
+.buscar>svg{position:absolute;left:.85rem;top:.875rem;color:var(--gris);pointer-events:none}
+.buscar input{width:100%;height:3rem;font:inherit;color:inherit;background:#fff;border:1px solid var(--borde);border-radius:var(--r);padding:0 3.25rem 0 2.75rem;appearance:none}
+.buscar input::placeholder{color:var(--gris);opacity:1}
+.buscar input::-webkit-search-cancel-button{display:none}
+.buscar input:focus{outline:3px solid var(--azul);outline-offset:-1px}
+.buscar button{position:absolute;right:0;top:0;width:3rem;padding:0;border-color:transparent;background:transparent}
+.filtros{display:grid;grid-template-columns:repeat(3,1fr);background:var(--suave);border-radius:var(--r);padding:.25rem;gap:.25rem}
+.filtros button{border:0;background:var(--suave);padding:.4rem .2rem;min-height:2.75rem;font-variant-numeric:tabular-nums}
+.filtros button:hover{background:var(--linea)}
+.filtros button[aria-pressed=true]{background:#fff;font-weight:700;box-shadow:0 0 0 1px var(--linea)}
+
+.pasajero{position:relative;display:grid;grid-template-columns:1.75rem minmax(0,1fr) 3rem;gap:.6rem;align-items:center;min-height:4.25rem;padding-block:.6rem;border-bottom:1px solid var(--linea)}
+.numero{color:var(--gris);font-size:.9375rem;font-variant-numeric:tabular-nums}
+.informacion{overflow-wrap:anywhere;line-height:1.35}
+.informacion p+p{color:var(--gris);font-size:.9375rem;margin-top:.1rem;font-variant-numeric:tabular-nums}
+.marca{width:3rem;padding:0;border:0;background:transparent}
+.marca:hover,.marca:active{background:transparent}
+.marca i{width:2rem;height:2rem;border:2px solid var(--borde);border-radius:50%;display:grid;place-items:center;color:transparent;transition:border-color .15s,color .15s}
+.marca svg{stroke-width:3}
+/* Para marcar sirve toda la fila; para quitar la marca hay que tocar el círculo. */
+.marca[aria-pressed=false]::after{content:"";position:absolute;inset:0}
+.marca[aria-pressed=true] i{background:var(--si);border-color:var(--si);color:#fff}
+.pasajero:has(.marca[aria-pressed=false]:active){background:var(--linea)}
+@media(hover:hover){.pasajero:has(.marca[aria-pressed=false]:hover){background:var(--suave)}.marca[aria-pressed=false]:hover i{border-color:var(--si);color:var(--si)}}
+.nadie{display:grid;gap:.75rem;justify-items:start;padding:1.5rem 0;color:var(--gris)}
+.nadie strong{color:var(--tinta);font-size:1.1875rem}
+#pie{padding-top:1rem}
+
+/* Fijo al pie: si empujara la lista, el siguiente toque caería en otro pasajero. */
+.mensaje{position:fixed;z-index:3;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));max-width:34rem;margin:auto;display:flex;gap:.5rem;align-items:center;justify-content:space-between;pointer-events:none}
+.mensaje.visible{pointer-events:auto;background:#fff;border:1px solid var(--borde);border-radius:.75rem;padding:.4rem .4rem .4rem 1rem;min-height:3.75rem;box-shadow:0 4px 16px rgba(20,24,31,.14)}
+.mensaje.visible.fijo{background:var(--aviso)}
+.mensaje span{overflow-wrap:anywhere;line-height:1.35;padding-block:.3rem}
+.mensaje button{flex:none;border-color:transparent;background:transparent;color:var(--azul);font-weight:700;padding-inline:.75rem}
+.mensaje button:hover{background:var(--suave)}
+
+dialog{width:min(calc(100vw - 2rem),30rem);padding:1.5rem;border:0;border-radius:.75rem;background:#fff;color:inherit}
+dialog::backdrop{background:rgba(20,24,31,.5)}
+#confirmarTexto{margin:.75rem 0 1.25rem;overflow-wrap:anywhere;white-space:pre-line}
+dialog .mandos{justify-content:flex-end}
+
+@media(max-width:34rem){header{min-height:3.5rem}#carga .mandos>*{flex:1 1 auto}}
+@media(max-height:30rem){.fija{position:static}html{scroll-padding-top:0}}
+@media(max-width:22rem){.filtros button{font-size:.9375rem}.pasajero{gap:.4rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<a class="skip" href="#contenido">Saltar al control de abordaje</a>
-<header><div class="shell brandbar"><svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17h5l8-10h3L12 19H6zM9 11 5 8h4l3 2"/></svg><span class="brand">NSE Boarding</span></div></header>
-<main class="shell" id="contenido" tabindex="-1">
-<h1>Control de abordaje</h1>
-<p class="intro">Trabaja con el listado del vuelo y marca a cada pasajero cuando ingrese.</p>
-<p id="estado" role="status" aria-live="polite" aria-atomic="true"></p>
-<section class="card" id="carga" aria-labelledby="tituloCarga">
-<p class="tag">Preparación</p><h2 id="tituloCarga">Cargar listado de pasajeros</h2>
-<div class="field"><label for="textoLista">Listado del vuelo</label><p class="helper" id="ayudaTexto">Pega el texto completo del sistema de reservas, incluida la línea <strong>FLT:</strong>. También puedes abrir un archivo .txt.</p>
-<textarea id="textoLista" rows="6" aria-describedby="ayudaTexto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí el listado…"></textarea></div>
-<p id="errorLista" class="alert" role="alert" hidden></p>
-<div class="actions"><button type="button" id="usarLista" class="primary">Cargar listado</button><label class="file-label">Abrir archivo .txt<input type="file" id="archivoLista" accept=".txt,text/plain" aria-label="Abrir archivo de texto del listado"></label><button type="button" id="cancelarLista" hidden>Cancelar</button></div>
-<p class="helper hint">El listado se guarda solo en este navegador. Si compartes el equipo, borra el vuelo al terminar.</p>
-</section>
-<section class="card" id="tablero" aria-labelledby="vueloTitulo" hidden>
-<p class="tag">Vuelo en control</p>
-<div class="flight"><h2 id="vueloTitulo" tabindex="-1">Vuelo activo</h2><span id="vueloFecha"></span></div>
-<p id="vueloCuenta" role="status" aria-live="polite" aria-atomic="true"></p>
-<div class="track" aria-hidden="true"><i id="barra"></i></div>
-<p class="alert" id="vueloAvisos" role="status" hidden></p>
-<div class="field"><label for="buscarPasajero">Buscar pasajero</label><div class="searchbox"><input type="search" id="buscarPasajero" placeholder="Nombre, apellido o reserva" autocomplete="off" spellcheck="false"><button type="button" id="limpiarBusqueda">Limpiar</button></div></div>
-<div class="filters" role="group" aria-label="Filtrar pasajeros por estado"><button type="button" id="f-faltan" aria-pressed="false">Pendientes</button><button type="button" id="f-abordo" aria-pressed="false">A bordo</button><button type="button" id="f-todos" aria-pressed="true">Todos</button></div>
-<div id="deshacer" class="undo" role="status" hidden><span id="deshacerTexto"></span><button type="button" id="deshacerBoton">Deshacer</button></div>
-<ul id="pasajeros" aria-label="Pasajeros del vuelo"></ul>
-<h3 class="more">Opciones del vuelo</h3>
-<div class="actions"><button type="button" id="copiarFaltan">Copiar pendientes</button><button type="button" id="csvVuelo">Descargar CSV</button><button type="button" id="otraLista">Cambiar listado</button><button type="button" id="cerrarVuelo">Borrar vuelo</button></div>
-<footer>Las marcas se registran en este navegador, no se sincronizan con otros equipos.</footer>
-</section>
+<header class="hoja">
+  <h1>NSE Boarding</h1>
+  <details class="menu" id="opciones" hidden>
+    <summary id="abrirOpciones">Opciones<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div>
+      <button type="button" id="copiarFaltan">Copiar los que faltan</button>
+      <button type="button" id="csvVuelo">Descargar CSV</button>
+      <button type="button" id="otraLista">Cambiar lista</button>
+      <button type="button" id="cerrarVuelo">Borrar vuelo</button>
+    </div>
+  </details>
+</header>
+<main class="hoja" id="contenido">
+  <section id="carga" aria-labelledby="tituloCarga">
+    <h2 id="tituloCarga">Carga la lista del vuelo</h2>
+    <p id="notaEdicion" hidden>El vuelo actual no cambia hasta que confirmes la nueva lista.</p>
+    <label for="textoLista">Pégala completa, desde la línea FLT:</label>
+    <textarea id="textoLista" rows="9" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errorLista"></textarea>
+    <p id="errorLista" class="aviso" role="alert" hidden></p>
+    <div class="mandos">
+      <button type="button" id="usarLista" class="fuerte">Usar esta lista</button>
+      <label class="boton">Abrir archivo .txt<input type="file" id="archivoLista" accept=".txt,text/plain"></label>
+      <button type="button" id="cancelarLista" hidden>Volver al vuelo</button>
+    </div>
+    <p class="nota">Se guarda solo en este navegador y caduca a las 48 horas. Si compartes el equipo, borra el vuelo al terminar.</p>
+  </section>
+  <section id="tablero" aria-labelledby="vueloTitulo" hidden>
+    <div class="vuelo">
+      <div class="fila"><h2 id="vueloTitulo" tabindex="-1"></h2><span id="vueloFecha"></span></div>
+      <p class="cuenta" id="vueloCuenta"></p>
+      <div class="riel" aria-hidden="true"><i id="barra"></i></div>
+      <p class="aviso" id="vueloAvisos" hidden></p>
+    </div>
+    <div class="fija" id="fija">
+      <div class="buscar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <label class="oculto" for="buscarPasajero">Buscar pasajero</label>
+        <input type="search" id="buscarPasajero" placeholder="Nombre, apellido o reserva" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button type="button" id="limpiarBusqueda" aria-label="Limpiar búsqueda" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="filtros" role="group" aria-label="Mostrar"><button type="button" id="f-faltan"></button><button type="button" id="f-abordo"></button><button type="button" id="f-todos"></button></div>
+    </div>
+    <ul id="pasajeros" aria-label="Pasajeros del vuelo"></ul>
+    <p class="nota" id="pie">Las marcas quedan solo en este navegador. No se comparten con otros equipos.</p>
+  </section>
 </main>
+<div class="mensaje" id="mensaje"><span id="estado" role="status" aria-atomic="true"></span><button type="button" id="deshacerBoton" hidden>Deshacer</button><button type="button" id="cerrarMensaje" hidden>Entendido</button></div>
 <dialog id="confirmacion" aria-labelledby="confirmarTitulo" aria-describedby="confirmarTexto">
-<h2 id="confirmarTitulo">Confirmar acción</h2><p id="confirmarTexto"></p>
-<div class="actions"><button type="button" id="confirmarNo" autofocus>Cancelar</button><button type="button" id="confirmarSi" class="primary">Confirmar</button></div>
+  <h2 id="confirmarTitulo"></h2><p id="confirmarTexto"></p>
+  <div class="mandos"><button type="button" id="confirmarNo" autofocus>Cancelar</button><button type="button" id="confirmarSi" class="fuerte"></button></div>
 </dialog>
 <script>
 {

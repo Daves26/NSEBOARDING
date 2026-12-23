@@ -14,8 +14,21 @@ const persona = nombre => {
 const hhmm = hora => new Intl.DateTimeFormat('es-CO', {
   timeZone: 'America/Bogota', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
 }).format(hora);
-const nombreVuelo = v => [v.aerolinea + ' ' + v.vuelo, v.fecha || 'Sin fecha'].join(' · ');
-const rutasVuelo = v => [...new Set(v.pax.map(p => p.ruta).filter(Boolean))].join(' / ');
+const icono = d => {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p);
+  return s;
+};
+const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
+const trayectos = v => [...new Set(v.pax.map(p => p.ruta).filter(Boolean))].map(r => r.replace('-', '–'));
+const rutasVuelo = v => trayectos(v).join(', ');
+function fechaVisible(v) {
+  if (!v.fechaISO) return v.fecha || 'Sin fecha';
+  const dia = opciones => new Intl.DateTimeFormat('es-CO', {timeZone:'UTC', day:'numeric', month:'short', ...opciones}).format(new Date(v.fechaISO + 'T00:00Z'));
+  const hoy = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Bogota', year:'numeric', month:'2-digit', day:'2-digit'}).format(Date.now());
+  return v.fechaISO === hoy ? 'Hoy, ' + dia({}) : dia({weekday:'short'});
+}
+const nombreVuelo = v => [v.aerolinea + ' ' + v.vuelo, rutasVuelo(v), fechaVisible(v).replace('Hoy, ', 'hoy ')].filter(Boolean).join(', ');
 const totalABordo = v => v?.pax.reduce((n,p) => n + Number(!!p.hora), 0) ?? 0;
 // CSV/TSV para hojas de cálculo: no convertir un dato importado en una fórmula.
 const datoPlano = v => {

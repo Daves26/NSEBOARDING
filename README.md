@@ -5,9 +5,9 @@ Una checklist manual para el personal de puerta. Carga el listado de pasajeros q
 ## Uso en puerta
 
 1. Abre `lector-pdf417.html` en el navegador. **El nombre del archivo se conserva por compatibilidad** con las copias locales anteriores; ahora contiene la checklist.
-2. Pega el listado del vuelo o importa el archivo de texto (.txt) con el formato habitual. Revisa que el vuelo y el número de pasajeros coincidan con el manifiesto antes de empezar.
-3. Busca a la persona y distingue a quienes comparten nombre por los datos de su fila. Marca su ingreso solamente cuando corresponda. Si marcas la fila equivocada, corrige ese registro.
-4. Revisa los pendientes y los abordados al terminar. Si necesitas conservar el resultado, exporta el CSV antes de borrar el vuelo.
+2. Pega la lista del vuelo o abre el archivo de texto (.txt) con el formato habitual. Si está completa entra directamente; si falta algo o va a reemplazar otra, la aplicación pide confirmar. Revisa que el vuelo y el número de pasajeros coincidan con el manifiesto antes de empezar.
+3. Busca a la persona y distingue a quienes comparten nombre por los datos de su fila. Toca su fila cuando ingrese. Si te equivocas, usa «Deshacer» (10 segundos) o toca el círculo verde de esa persona para quitar la marca.
+4. Revisa «Faltan» y «A bordo» al terminar. Si necesitas conservar el resultado, descarga el CSV antes de borrar el vuelo. Ambas acciones están en «Opciones».
 
 ### Datos y trabajo sin conexión
 
