@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="only light">
+<title>Lector de pases de abordar</title>
+<style>
+/* Letra Atkinson Hyperlegible, Braille Institute of America, licencia SIL OFL 1.1. Va incrustada para funcionar sin internet. */
+@font-face{font-family:Atkinson;font-weight:400;src:url(data:font/woff2;base64,/*LETRA400*/) format("woff2")}
+@font-face{font-family:Atkinson;font-weight:700;src:url(data:font/woff2;base64,/*LETRA700*/) format("woff2")}
+/* Solo modo claro. El color se reserva para la acción principal y para el resultado de cada pase. */
+:root{color-scheme:only light;--fondo:#fff;--suave:#f4f5f7;--linea:#e2e5e9;--borde:#868e99;--tinta:#14181f;--gris:#59616d;--azul:#1e3a8a;--azul2:#172e6e;--si:#0b6b43;--no:#b91c1c;--duda:#ffd84d;--aviso:#fff4cc;--r:8px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:17px/1.5 Atkinson,system-ui,sans-serif}
+h1,h2,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+h1{font-size:19px;line-height:1.3}
+h2{font-size:21px;line-height:1.25;text-wrap:balance}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nota{color:var(--gris);font-size:15px;max-width:62ch}
+.todo{max-width:1180px;margin:auto;padding:24px 32px 64px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px 56px;align-items:start}
+.todo>h1{grid-column:1/-1}
+.izq{display:grid;gap:16px;position:sticky;top:24px}
+.der{display:grid;gap:24px}
+
+button,select,.boton{font:inherit;color:inherit;min-height:48px;padding:10px 18px;border:1px solid var(--borde);border-radius:var(--r);background:var(--fondo);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;touch-action:manipulation;transition:background-color .15s,border-color .15s}
+button:hover,.boton:hover{background:var(--suave)}
+button:active,.boton:active{background:var(--linea)}
+button:disabled{opacity:.5;cursor:default}
+.fuerte{background:var(--azul);border-color:var(--azul);color:#fff;font-weight:700}
+.fuerte:hover,.fuerte:active{background:var(--azul2)}
+.sutil{border-color:transparent;color:var(--azul);padding-inline:12px}
+:focus-visible,.boton:focus-within{outline:3px solid var(--azul);outline-offset:2px}
+.boton input{position:absolute;width:1px;height:1px;opacity:0}
+.mandos{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.quietos{margin-inline:-12px}
+
+.visor{position:relative;overflow:hidden;aspect-ratio:4/3;border-radius:12px;background:var(--suave);display:grid;place-items:center}
+.visor video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.guia{position:absolute;left:5%;right:5%;top:50%;height:26%;transform:translateY(-50%);border:2px solid #fff;border-radius:var(--r);box-shadow:0 0 0 2000px rgba(20,24,31,.45);pointer-events:none}
+.acierto .guia{border-color:#3ddc97;border-width:5px}
+.sobre{position:absolute;top:12px;right:12px;display:flex;gap:8px}
+.sobre button{width:48px;padding:0;border-color:transparent}
+.sobre button[aria-pressed=true]{background:var(--duda)}
+.inicio{padding:24px;display:grid;gap:20px;justify-items:center;text-align:center;max-width:42ch}
+.inicio svg{width:40px;height:40px;color:var(--gris);stroke-width:1.5}
+.campo{display:flex;align-items:center;gap:12px;flex:1 1 200px;min-height:48px}
+input[type=range]{flex:1;accent-color:var(--azul);height:32px}
+output{min-width:2.6em;text-align:right;font-variant-numeric:tabular-nums}
+.estado{min-height:1.5em}
+details summary{cursor:pointer;color:var(--azul);min-height:48px;display:flex;align-items:center;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary svg{width:18px;height:18px;margin-left:6px;transition:transform .15s}details[open] summary svg{transform:rotate(180deg)}
+details ul{display:grid;gap:8px;padding-bottom:8px}
+.suelta .visor{outline:3px dashed var(--azul);outline-offset:-8px}
+@media(pointer:fine){.tactil{display:none}}@media(pointer:coarse){.raton{display:none}}
+
+.veredicto{border-radius:12px;padding:18px 20px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 14px;align-items:center;font-size:18px;line-height:1.4}
+.veredicto svg{width:40px;height:40px;stroke-width:2.5}
+.veredicto strong{font-size:clamp(28px,3vw,34px);line-height:1.15}
+.veredicto>span,.veredicto .mandos{grid-column:2}.veredicto .mandos{margin-top:12px}
+.veredicto button{color:var(--tinta);border-color:transparent;text-align:left}
+.si{background:var(--si);color:#fff}.no{background:var(--no);color:#fff}.duda{background:var(--duda)}
+
+.pestanas,.filtros{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.pestanas{border-bottom:1px solid var(--linea)}
+.pestanas button{border:0;border-radius:0;color:var(--gris);border-bottom:3px solid transparent;margin-bottom:-1px}
+.pestanas button[aria-selected=true]{color:var(--tinta);font-weight:700;border-bottom-color:var(--azul)}
+.filtros{background:var(--suave);border-radius:var(--r);padding:4px;gap:4px}
+.filtros button{border:0;background:transparent;padding:8px 4px;min-height:44px}
+.filtros button:hover{background:var(--linea)}
+.filtros button[aria-pressed=true]{background:#fff;font-weight:700;box-shadow:0 0 0 1px var(--linea)}
+
+.bloque{display:grid;gap:16px}
+textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding:12px;font:16px/1.4 Consolas,"Roboto Mono",monospace;white-space:pre;overflow:auto;resize:vertical;color:inherit;background:#fff}
+.aviso{background:var(--aviso);border-radius:var(--r);padding:12px 14px;overflow-wrap:anywhere}
+.fila{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between}
+.fila span{color:var(--gris)}
+.cuenta{font-size:clamp(32px,3.6vw,42px);line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+.riel{height:6px;border-radius:3px;background:var(--linea);overflow:hidden}
+.riel i{display:block;height:100%;background:var(--si);transform-origin:left;transition:transform .2s ease-out}
+#pasajeros li{display:grid;grid-template-columns:1.6em minmax(0,1fr) 48px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linea)}
+#pasajeros b{display:block;line-height:1.3;overflow-wrap:anywhere}
+#pasajeros span{color:var(--gris);font-size:15px;font-variant-numeric:tabular-nums}
+#pasajeros .nadie{display:block;padding:20px 0;color:var(--gris)}
+.marca{width:48px;padding:0;border:0;border-radius:50%}
+.marca i{width:30px;height:30px;border:2px solid var(--borde);border-radius:50%;display:grid;place-items:center;color:transparent}
+.marca svg{width:18px;height:18px;stroke-width:3}
+.marca:hover i{border-color:var(--si);color:var(--si)}
+.marca[aria-pressed=true] i{background:var(--si);border-color:var(--si);color:#fff}
+/* Fija al pie: si empujara la lista, el siguiente toque caería en otro pasajero. */
+.deshacer{position:fixed;z-index:2;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));max-width:520px;margin:auto;display:flex;gap:8px;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--borde);border-radius:12px;padding:6px 6px 6px 16px;overflow-wrap:anywhere;box-shadow:0 4px 16px rgba(20,24,31,.14)}
+
+.pax{font-size:24px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}
+.tramo{display:grid;gap:20px}.tramo+.tramo{border-top:1px solid var(--linea);padding-top:20px}
+.ruta{display:grid;grid-template-columns:auto minmax(24px,1fr) auto;gap:0 16px}
+.ruta b{font-size:clamp(40px,4.6vw,56px);line-height:1;display:block}
+.ruta i{height:2px;background:var(--linea);margin-top:clamp(19px,2.2vw,27px)}
+.ruta span{color:var(--gris);font-size:15px}.ruta div:last-child{text-align:right}
+.datos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:16px}
+.datos dt{color:var(--gris);font-size:15px}.datos dd{font-size:20px;line-height:1.25;font-weight:700;overflow-wrap:anywhere}.datos .ancho{grid-column:span 2}
+.crudo{font:14px/1.5 Consolas,"Roboto Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;background:var(--suave);border-radius:var(--r);padding:12px 14px}
+#historial{border-top:1px solid var(--linea);padding-top:24px;margin-top:8px}
+.lista li{border-bottom:1px solid var(--linea)}
+.lista button{width:100%;border:0;border-radius:0;display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;text-align:left;gap:12px;padding:12px 8px}
+.lista button[aria-current=true]{background:var(--suave)}
+.lista span:first-child{color:var(--gris)}.lista span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+@media(max-width:900px){.todo{grid-template-columns:minmax(0,1fr);padding:16px 16px 48px;gap:16px}.izq{position:static}.der{margin-top:8px}}
+.deshacer button{flex:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="todo">
+  <h1>Lector de pases de abordar</h1>
+  <section class="izq" id="izq" aria-label="Cámara y fotos">
+    <div class="visor" id="visor">
+      <video id="video" playsinline muted hidden></video>
+      <div class="guia" id="guia" hidden></div>
+      <div class="inicio" id="inicio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 9v6M10 9v6M13.5 9v6M17 9v6"/></svg>
+        <p id="textoInicio">Abre la cámara y pon el código del pase dentro del recuadro.</p>
+        <button class="fuerte" id="abrir">Abrir cámara</button>
+      </div>
+      <div class="sobre" id="sobre" hidden>
+        <button id="luz" aria-pressed="false" aria-label="Linterna" title="Linterna" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
+        <button id="cerrar" aria-label="Cerrar cámara" title="Cerrar cámara"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+    <div id="veredicto" role="alert" hidden></div>
+    <p class="estado" id="estado" role="status">Preparando el lector…</p>
+    <div class="mandos" id="mandosCam" hidden>
+      <label class="campo" for="zoom">Zoom <input type="range" id="zoom" min="1" max="4" step="0.1" value="1"><output id="zoomV">1×</output></label>
+      <button id="fina">Capturar y analizar</button>
+      <select id="camaras" aria-label="Elegir cámara" hidden></select>
+    </div>
+    <div class="mandos">
+      <label class="boton tactil">Tomar foto<input type="file" id="foto" accept="image/*" capture="environment"></label>
+      <label class="boton">Subir imágenes<input type="file" id="archivos" accept="image/*" multiple></label>
+      <span class="nota raton">O pega o arrastra una imagen.</span>
+    </div>
+    <details>
+      <summary>Si no lee el código<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <ul class="nota">
+        <li>Aleja el pase a unos 10 o 15 cm y usa el zoom. Más cerca, la cámara no enfoca.</li>
+        <li>Haz que el código ocupe todo el ancho del recuadro.</li>
+        <li>Evita que la luz brille sobre el papel térmico.</li>
+      </ul>
+    </details>
+  </section>
+  <section class="der" aria-label="Abordaje y pases">
+    <div class="pestanas" role="tablist" aria-label="Vista">
+      <button role="tab" id="t-abordaje" aria-controls="p-abordaje" aria-selected="true">Abordaje</button>
+      <button role="tab" id="t-pases" aria-controls="p-pases" aria-selected="false" tabindex="-1">Pases leídos</button>
+    </div>
+    <div id="p-abordaje" role="tabpanel" aria-labelledby="t-abordaje">
+      <section id="carga" class="bloque" aria-label="Lista de pasajeros">
+        <h2>Carga la lista del vuelo</h2>
+        <label for="textoLista">Pégala completa, desde la línea FLT:</label>
+        <textarea id="textoLista" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <p class="aviso" id="errorLista" role="alert" hidden></p>
+        <div class="mandos"><button class="fuerte" id="usarLista">Usar esta lista</button><label class="boton">Abrir archivo<input type="file" id="archivoLista" accept=".txt,text/plain"></label><button class="sutil" id="cancelarLista" hidden>Cancelar</button></div>
+        <p class="nota">Se guarda solo en este equipo y se borra a las 48 horas.</p>
+      </section>
+      <section id="tablero" class="bloque" aria-label="Vuelo" hidden>
+        <div class="fila"><h2 id="vueloTitulo"></h2><span id="vueloFecha"></span></div>
+        <p class="cuenta" id="vueloCuenta"></p>
+        <div class="riel"><i id="barra"></i></div>
+        <p class="aviso" id="vueloAvisos" hidden></p>
+        <div class="filtros" role="group" aria-label="Mostrar"><button id="f-faltan"></button><button id="f-abordo"></button><button id="f-todos"></button></div>
+        <div class="deshacer" id="deshacer" role="status" hidden><span id="deshacerTexto"></span><button class="sutil" id="deshacerBoton">Deshacer</button></div>
+        <ul id="pasajeros"></ul>
+        <div class="mandos quietos"><button class="sutil" id="copiarFaltan">Copiar los que faltan</button><button class="sutil" id="csvVuelo">Descargar CSV</button><button class="sutil" id="otraLista">Cambiar lista</button><button class="sutil" id="cerrarVuelo">Borrar vuelo</button></div>
+      </section>
+    </div>
+    <div id="p-pases" class="bloque" role="tabpanel" aria-labelledby="t-pases" hidden>
+      <div id="pase" class="bloque" aria-live="polite">
+        <h2>Aún no hay pases leídos</h2>
+        <p class="nota">Aquí verás pasajero, vuelo, silla, reserva y tiquete. Las imágenes se analizan en este equipo y no se envían a ningún sitio.</p>
+      </div>
+      <div id="historial" class="bloque" hidden>
+        <h2 id="tituloLista"></h2>
+        <ul class="lista" id="lista"></ul>
+        <div class="mandos quietos"><button class="sutil" id="copiarTodo">Copiar tabla</button><button class="sutil" id="csv">Descargar CSV</button><button class="sutil" id="borrar">Borrar</button></div>
+        <p class="nota">Se borran al cerrar o recargar la página.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="text/plain" id="wasm">/*WASM*/</script>
+<script type="text/plain" id="trabajador">/*TRABAJADOR*/</script>
+<script>
+{
+/*BCBP*/
+/*ABORDAJE*/
+/*APP*/
+/*VUELO*/
+}
+</script>
+</body>
+</html>
