@@ -1,0 +1,17 @@
+.claude/
+CLAUDE.md
+skills-lock.json
+fuente/cache/
+dist/
+node_modules/
+fuente/node_modules/
+.env*
+*.log
+*.csv
+*.xlsx
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.heic
+lector-pdf417.html
