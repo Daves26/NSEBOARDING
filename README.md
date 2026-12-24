@@ -1,25 +1,29 @@
-# NS Boarding · Lista de abordaje
+# NSE Boarding · Control de abordaje
 
-Una checklist manual para el personal de puerta. Carga el listado de pasajeros que ya utilizas y marca a cada persona cuando ingrese. La aplicación no lee pasabordos ni códigos de barras y no pide acceso a la cámara. Una marca registra tu acción, no comprueba la identidad ni autoriza el abordaje.
+Checklist manual para el personal de puerta. Carga el listado de pasajeros usado habitualmente y marca a cada persona cuando ingrese. No usa la cámara ni escanea pasabordos. Una marca registra una acción del operador, no comprueba la identidad ni autoriza el abordaje.
 
-## Uso en puerta
+## Versión publicada
 
-1. Abre `lector-pdf417.html` en el navegador. **El nombre del archivo se conserva por compatibilidad** con las copias locales anteriores; ahora contiene la checklist.
-2. Pega la lista del vuelo o abre el archivo de texto (.txt) con el formato habitual. Si está completa entra directamente; si falta algo o va a reemplazar otra, la aplicación pide confirmar. Revisa que el vuelo y el número de pasajeros coincidan con el manifiesto antes de empezar.
-3. Busca a la persona y distingue a quienes comparten nombre por los datos de su fila. Toca su fila cuando ingrese. Si te equivocas, usa «Deshacer» (10 segundos) o toca el círculo verde de esa persona para quitar la marca.
-4. Revisa «Faltan» y «A bordo» al terminar. Si necesitas conservar el resultado, descarga el CSV antes de borrar el vuelo. Ambas acciones están en «Opciones».
+La aplicación activa está en [NSE Boarding en Vercel](https://nseboarding.vercel.app/). Vercel publica desde `main`, sirviendo exclusivamente `public/`. El HTML autocontenido `public/index.html` es la versión con QR importada de la publicación anterior: contiene estilos, fuentes, lógica de la checklist y código de sincronización. Edítalo para modificar la versión publicada; no lo sobrescribas con la compilación de la copia local.
 
-### Datos y trabajo sin conexión
+### Uso en puerta
 
-La aplicación ya generada es un único HTML con su código y sus fuentes incluidos. Abre una copia en Chrome o Edge para usarla sin internet, incluso si GitHub Pages no está disponible. Haz primero una prueba con un vuelo ficticio en el navegador y el equipo que vas a utilizar.
+1. Pega el listado del vuelo o abre el archivo de texto (.txt). Revisa que el vuelo y el número de pasajeros coincidan.
+2. Busca a cada persona y marca su ingreso. Comprueba los datos de la fila cuando haya homónimos. Usa «Deshacer» si te equivocas.
+3. Si necesitas trabajar desde varios dispositivos, abre «Opciones → Compartir vuelo». Confirma el traslado a Supabase, conserva abierta la pestaña organizadora y muestra un QR de un solo uso a cada dispositivo autorizado.
+4. Antes de finalizar, comprueba que todos los equipos estén en línea y tengan las mismas marcas. Exporta el CSV si lo requiere el procedimiento. El organizador debe usar «Finalizar para todos»; salir de un equipo no finaliza el vuelo compartido.
 
-El listado y las marcas se guardan localmente en el navegador, con una vigencia de 48 horas desde el último guardado. La aplicación descarta un vuelo vencido al comprobar su vigencia; si el navegador está cerrado, el borrado no se ejecuta en segundo plano. **No hay sincronización entre puertas, dispositivos, navegadores ni perfiles**. Usa un solo puesto para cada lista. Si el navegador bloquea o borra el almacenamiento (por ejemplo, en modo privado), no cuentes con recuperar los datos tras cerrar la página. Las reglas de almacenamiento pueden variar para archivos locales.
+### Dos modos y protección de datos
 
-En equipos compartidos, borra el vuelo al terminar. Los CSV exportados no caducan con el listado: protégelos o elimínalos según el procedimiento interno. Para pruebas, capturas e incidencias de GitHub usa exclusivamente datos ficticios.
+- **Local:** el listado y las marcas quedan en el almacenamiento del navegador (vigencia de 48 horas desde el último guardado). La comprobación de vencimiento sucede al abrir o usar la aplicación; el navegador cerrado no ejecuta el borrado en segundo plano.
+- **Compartido:** la lista y las marcas se trasladan al proyecto NSEBOARDING de Supabase por un máximo de 48 horas. La aplicación intenta retirar la copia local al compartir. El acceso se realiza mediante invitaciones temporales de un solo uso y pases de sesión, sin cuentas individuales. Trata los QR como credenciales. La conexión requiere HTTPS e internet. No compartas rosters reales sin aprobación del responsable del tratamiento de datos.
+- Los CSV exportados no caducan automáticamente. Protégelos y elimínalos según el procedimiento interno. Utiliza exclusivamente datos ficticios en pruebas, capturas e incidencias.
 
-## Desarrollo
+## Copia local independiente (sin QR)
 
-Con Node.js 24 y npm, desde la raíz:
+`lector-pdf417.html` conserva el nombre anterior por compatibilidad. Es un HTML independiente que funciona sin internet. Su código fuente sigue en `fuente/`; no es el código fuente del modo compartido. Úsalo como contingencia, sin duplicar ni mezclar marcas de una misma operación.
+
+Para desarrollar y verificar únicamente esa copia local, con Node.js 24:
 
 ```sh
 cd fuente
@@ -28,11 +32,9 @@ npm test
 npm run build
 ```
 
-Edita los archivos de `fuente/`, no el HTML generado. La compilación guarda `lector-pdf417.html` en la raíz. Inclúyelo con los cambios de código; la fuente Atkinson Hyperlegible y su licencia OFL están incorporadas al archivo.
+La compilación actualiza `lector-pdf417.html`, no `public/index.html`. Las fuentes Atkinson Hyperlegible y su licencia OFL están incorporadas.
 
-### Pruebas de interfaz (opcional)
-
-Con Python y Playwright puedes repetir las pruebas de navegador tras compilar. Ejecuta desde `fuente/`:
+Pruebas de la copia local (Python y Playwright, desde `fuente/`):
 
 ```sh
 python -m pip install playwright
@@ -40,8 +42,8 @@ python -m playwright install chromium
 python prueba-interfaz.py
 ```
 
-El arnés genera exclusivamente datos ficticios y usa un servidor local; bloquea las peticiones externas. Guarda las capturas y el informe en una carpeta temporal que indica al inicio (puedes elegirla con `--out`).
+## Publicación y mantenimiento
 
-## Publicación
+La configuración de Vercel está en `vercel.json`; no hay compilación de producción ni dependencias de servidor. Los cambios de `main` se publican mediante la integración Git de Vercel. La URL de Supabase y la clave **publicable** se mantienen en el HTML del navegador; nunca incluyas claves secretas o de servicio. Los datos y migraciones de la base existente no se modificaron para cambiar el hosting.
 
-La [instancia de GitHub Pages](https://daves26.github.io/NSEBOARDING/) se publica por separado desde `gh-pages`: allí el HTML compilado se llama `index.html`. Una rama de revisión o una compilación local no actualiza esa instancia. Antes de publicar, verifica con un listado ficticio la carga, el marcado, la corrección de una marca, la recuperación al recargar y la exportación.
+Antes de publicar cambios, ensaya con datos ficticios: importar, buscar, marcar, deshacer, abrir la invitación en otro navegador, verificar las marcas de ambos equipos y finalizar para todos. Conserva una alternativa sin conexión. No vuelvas a publicar la antigua rama `gh-pages`; el historial de esa publicación queda integrado en `main`.
