@@ -208,6 +208,17 @@ def mensaje_no_mueve_la_lista_y_barra_fija():
 
 
 @register
+def preferencia_tema():
+ pg=newpg();pg.emulate_media(color_scheme='dark')
+ expect(sel(pg,'temaPortada')).to_have_accessible_name('Modo claro')
+ sel(pg,'temaPortada').click();pg.reload()
+ expect(pg.locator('html')).to_have_attribute('data-tema','claro')
+ paste(pg);r=allrows(pg);mark(r.first).click();expect(boarded(pg)).to_have_count(1)
+ option(pg,'temaMenu');expect(pg.locator('html')).to_have_attribute('data-tema','oscuro')
+ pg.emulate_media(color_scheme='light');pg.reload();allrows(pg)
+ expect(pg.locator('html')).to_have_attribute('data-tema','oscuro')
+ expect(boarded(pg)).to_have_count(1)
+@register
 def contraste_controles():
  pg=newpg();paste(pg);allrows(pg)
  def contraste(ctrl):
@@ -221,8 +232,7 @@ def contraste_controles():
  ratios=[]
  for scheme in ['light','dark']:
   pg.emulate_media(color_scheme=scheme)
-  # Solo modo claro, aunque el sistema esté en oscuro.
-  assert pg.evaluate("getComputedStyle(document.body).backgroundColor")=='rgb(255, 255, 255)'
+  expect(pg.locator('body')).to_have_css('background-color','rgb(25, 25, 22)' if scheme=='dark' else 'rgb(255, 255, 255)')
   for id in ['f-todos','f-faltan','otraLista']:
    if id=='otraLista':sel(pg,'abrirOpciones').click()
    btn=sel(pg,id);btn.hover();pg.wait_for_timeout(200);ratio=contraste(btn)

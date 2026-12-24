@@ -3,13 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="only light">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff">
+<script>
+// Aplicar la preferencia antes de pintar la página, incluso al abrir un QR.
+{
+  const sistema = matchMedia('(prefers-color-scheme: dark)');
+  const clave = 'nse-tema';
+  let preferencia;
+  try { preferencia = localStorage.getItem(clave); } catch {}
+  function aplicarTema() {
+    const oscuro = preferencia === 'oscuro' || (preferencia !== 'claro' && sistema.matches);
+    document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+    document.querySelector('meta[name="theme-color"]').content = oscuro ? '#191916' : '#ffffff';
+    const texto = oscuro ? 'Modo claro' : 'Modo oscuro';
+    for (const boton of document.querySelectorAll('[data-cambiar-tema]')) {
+      boton.title = texto;
+      boton.setAttribute('aria-label',texto);
+      if (boton.id === 'temaMenu') boton.textContent = texto;
+    }
+  }
+  aplicarTema();
+  sistema.addEventListener('change',aplicarTema);
+  window.addEventListener('storage', e => {
+    if (e.key === clave || e.key === null) { preferencia = e.newValue; aplicarTema(); }
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    aplicarTema();
+    for (const boton of document.querySelectorAll('[data-cambiar-tema]')) boton.onclick = () => {
+      preferencia = document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro';
+      aplicarTema();
+      try { localStorage.setItem(clave,preferencia); } catch {}
+    };
+  });
+}
+</script>
 <title>NSE Boarding, control de abordaje</title>
 <style>
 @font-face{font-family:Atkinson;src:url(data:font/woff2;base64,/*LETRA400*/) format('woff2');font-weight:400}
 @font-face{font-family:Atkinson;src:url(data:font/woff2;base64,/*LETRA700*/) format('woff2');font-weight:700}
-/* Solo modo claro. Azul: acción principal. Verde: a bordo. Amarillo: revisar. Rojo: error o borrado. */
-:root{color-scheme:only light;--fondo:#fff;--suave:#f4f5f7;--linea:#e2e5e9;--borde:#868e99;--tinta:#14181f;--gris:#59616d;--azul:#1e3a8a;--azul2:#172e6e;--si:#0b6b43;--no:#b91c1c;--no2:#961616;--aviso:#fff4cc;--error:#fdecec;--r:.5rem}
+/* Azul: acción principal. Verde: a bordo. Amarillo: revisar. Rojo: error o borrado. */
+:root{color-scheme:light;--fondo:#fff;--suave:#f4f5f7;--linea:#e2e5e9;--borde:#868e99;--tinta:#14181f;--gris:#59616d;--azul:#1e3a8a;--azul2:#172e6e;--si:#0b6b43;--no:#b91c1c;--no2:#961616;--aviso:#fff4cc;--error:#fdecec;--r:.5rem}
+
+:root{--panel:#fff;--inversa:#fff}
+:root[data-tema=oscuro]{
+  color-scheme:dark;
+  --fondo:#191916;--panel:#252520;--suave:#282822;--linea:#42423a;--borde:#928e81;
+  --tinta:#f2efe6;--gris:#c0bcb0;--inversa:#201f1a;
+  --azul:#e3dac7;--azul2:#f6efdf;--si:#c1d1b6;
+  --no:#ffada2;--no2:#ffc5bb;--aviso:#42351e;--error:#402622;
+}
+#temaPortada{margin-left:auto;min-height:2.75rem;width:2.75rem;border:0;padding:0;border-radius:50%;color:var(--gris)}
+#temaPortada svg{stroke-width:1.65}
+[data-tema=claro] .sol,[data-tema=oscuro] .luna,body:has(#tablero:not([hidden])) #temaPortada{display:none}
+.menu div{max-height:calc(100dvh - 5rem);overflow:auto}
+[data-tema=oscuro] .menu div button{background:transparent}
+[data-tema=oscuro] .menu div button:is(:hover,:active){background:var(--linea)}
+[data-tema=oscuro] dialog::backdrop{background:rgb(5 5 3 / 66%)}
+[data-tema=oscuro] dialog{box-shadow:0 0 0 1px var(--linea),0 12px 48px #0005}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scroll-padding:9rem 0 7rem}
@@ -29,7 +80,7 @@ button,.boton{font:inherit;color:inherit;min-height:3rem;padding:.6rem 1.1rem;bo
 button:hover,.boton:hover{background:var(--suave)}
 button:active,.boton:active{background:var(--linea)}
 button:disabled{opacity:.5;cursor:default}
-.fuerte{background:var(--azul);border-color:var(--azul);color:#fff;font-weight:700}
+.fuerte{background:var(--azul);border-color:var(--azul);color:var(--inversa);font-weight:700}
 .fuerte:hover,.fuerte:active{background:var(--azul2)}
 .fuerte.peligro{background:var(--no);border-color:var(--no)}.fuerte.peligro:hover,.fuerte.peligro:active{background:var(--no2)}
 :focus-visible,.boton:focus-within{outline:3px solid var(--azul);outline-offset:2px}
@@ -41,12 +92,12 @@ button:disabled{opacity:.5;cursor:default}
 .menu summary{list-style:none;min-height:3rem;padding:.6rem .25rem .6rem .75rem;margin-right:-.25rem;display:flex;align-items:center;gap:.35rem;color:var(--azul);cursor:pointer;border-radius:var(--r)}
 .menu summary::-webkit-details-marker{display:none}
 .menu summary svg{transition:transform .15s}.menu[open] summary svg{transform:rotate(180deg)}
-.menu div{position:absolute;z-index:4;right:0;top:calc(100% + .25rem);width:15rem;background:#fff;border:1px solid var(--linea);border-radius:.75rem;padding:.375rem;display:grid;box-shadow:0 8px 24px rgba(20,24,31,.12)}
+.menu div{position:absolute;z-index:4;right:0;top:calc(100% + .25rem);width:15rem;background:var(--panel);border:1px solid var(--linea);border-radius:.75rem;padding:.375rem;display:grid;box-shadow:0 8px 24px rgba(20,24,31,.12)}
 .menu div button{border-color:transparent;justify-content:flex-start;text-align:left}
 #cerrarVuelo{color:var(--no)}
 
 #carga{display:grid;gap:1rem;padding-top:.5rem}
-textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding:.75rem;font:1rem/1.4 Consolas,"Roboto Mono",monospace;white-space:pre;overflow:auto;resize:vertical;color:inherit;background:#fff}
+textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding:.75rem;font:1rem/1.4 Consolas,"Roboto Mono",monospace;white-space:pre;overflow:auto;resize:vertical;color:inherit;background:var(--fondo)}
 .aviso{background:var(--aviso);border-radius:var(--r);padding:.75rem .9rem;overflow-wrap:anywhere;white-space:pre-line}
 #errorLista{background:var(--error);color:var(--no)}
 
@@ -61,7 +112,7 @@ textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding
 .fija{position:sticky;top:0;z-index:2;background:var(--fondo);display:grid;gap:.5rem;padding-block:.75rem;margin-inline:-.25rem;padding-inline:.25rem;border-bottom:1px solid var(--linea)}
 .buscar{position:relative}
 .buscar>svg{position:absolute;left:.85rem;top:.875rem;color:var(--gris);pointer-events:none}
-.buscar input{width:100%;height:3rem;font:inherit;color:inherit;background:#fff;border:1px solid var(--borde);border-radius:var(--r);padding:0 3.25rem 0 2.75rem;appearance:none}
+.buscar input{width:100%;height:3rem;font:inherit;color:inherit;background:var(--fondo);border:1px solid var(--borde);border-radius:var(--r);padding:0 3.25rem 0 2.75rem;appearance:none}
 .buscar input::placeholder{color:var(--gris);opacity:1}
 .buscar input::-webkit-search-cancel-button{display:none}
 .buscar input:focus{outline:3px solid var(--azul);outline-offset:-1px}
@@ -69,7 +120,7 @@ textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding
 .filtros{display:grid;grid-template-columns:repeat(3,1fr);background:var(--suave);border-radius:var(--r);padding:.25rem;gap:.25rem}
 .filtros button{border:0;background:var(--suave);padding:.4rem .2rem;min-height:2.75rem;font-variant-numeric:tabular-nums}
 .filtros button:hover{background:var(--linea)}
-.filtros button[aria-pressed=true]{background:#fff;font-weight:700;box-shadow:0 0 0 1px var(--linea)}
+.filtros button[aria-pressed=true]{background:var(--fondo);font-weight:700;box-shadow:0 0 0 1px var(--linea)}
 
 .pasajero{position:relative;display:grid;grid-template-columns:1.75rem minmax(0,1fr) 3rem;gap:.6rem;align-items:center;min-height:4.25rem;padding-block:.6rem;border-bottom:1px solid var(--linea)}
 .numero{color:var(--gris);font-size:.9375rem;font-variant-numeric:tabular-nums}
@@ -81,7 +132,7 @@ textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding
 .marca svg{stroke-width:3}
 /* Para marcar sirve toda la fila; para quitar la marca hay que tocar el círculo. */
 .marca[aria-pressed=false]::after{content:"";position:absolute;inset:0}
-.marca[aria-pressed=true] i{background:var(--si);border-color:var(--si);color:#fff}
+.marca[aria-pressed=true] i{background:var(--si);border-color:var(--si);color:var(--inversa)}
 .pasajero:has(.marca[aria-pressed=false]:active){background:var(--linea)}
 @media(hover:hover){.pasajero:has(.marca[aria-pressed=false]:hover){background:var(--suave)}.marca[aria-pressed=false]:hover i{border-color:var(--si);color:var(--si)}}
 .nadie{display:grid;gap:.75rem;justify-items:start;padding:1.5rem 0;color:var(--gris)}
@@ -90,13 +141,13 @@ textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding
 
 /* Fijo al pie: si empujara la lista, el siguiente toque caería en otro pasajero. */
 .mensaje{position:fixed;z-index:3;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));max-width:34rem;margin:auto;display:flex;gap:.5rem;align-items:center;justify-content:space-between;pointer-events:none}
-.mensaje.visible{pointer-events:auto;background:#fff;border:1px solid var(--borde);border-radius:.75rem;padding:.4rem .4rem .4rem 1rem;min-height:3.75rem;box-shadow:0 4px 16px rgba(20,24,31,.14)}
+.mensaje.visible{pointer-events:auto;background:var(--panel);border:1px solid var(--borde);border-radius:.75rem;padding:.4rem .4rem .4rem 1rem;min-height:3.75rem;box-shadow:0 4px 16px rgba(20,24,31,.14)}
 .mensaje.visible.fijo{background:var(--aviso)}
 .mensaje span{overflow-wrap:anywhere;line-height:1.35;padding-block:.3rem}
 .mensaje button{flex:none;border-color:transparent;background:transparent;color:var(--azul);font-weight:700;padding-inline:.75rem}
 .mensaje button:hover{background:var(--suave)}
 
-dialog{width:min(calc(100vw - 2rem),30rem);padding:1.5rem;border:0;border-radius:.75rem;background:#fff;color:inherit}
+dialog{width:min(calc(100vw - 2rem),30rem);padding:1.5rem;border:0;border-radius:.75rem;background:var(--panel);color:inherit}
 dialog::backdrop{background:rgba(20,24,31,.5)}
 #confirmarTexto{margin:.75rem 0 1.25rem;overflow-wrap:anywhere;white-space:pre-line}
 dialog .mandos{justify-content:flex-end}
@@ -110,11 +161,16 @@ dialog .mandos{justify-content:flex-end}
 <body>
 <header class="hoja">
   <h1>NSE Boarding</h1>
+  <button type="button" id="temaPortada" data-cambiar-tema aria-label="Modo oscuro">
+    <svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14.4A9 9 0 0 1 9.6 3.3a9 9 0 1 0 11.1 11.1Z"/></svg>
+    <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.25"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+  </button>
   <details class="menu" id="opciones" hidden>
     <summary id="abrirOpciones">Opciones<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
     <div>
       <button type="button" id="copiarFaltan">Copiar los que faltan</button>
       <button type="button" id="csvVuelo">Descargar CSV</button>
+      <button type="button" id="temaMenu" data-cambiar-tema>Modo oscuro</button>
       <button type="button" id="otraLista">Cambiar lista</button>
       <button type="button" id="cerrarVuelo">Borrar vuelo</button>
     </div>
