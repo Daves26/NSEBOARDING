@@ -6,6 +6,7 @@ const db=new PGlite();await db.waitReady;
 const schema=fs.readFileSync(new URL('./baseline-fixture.sql',import.meta.url),'utf8');
 const migration=fs.readFileSync(new URL('../../supabase/migrations/20261224144000_invitados_medianoche.sql',import.meta.url),'utf8');
 await db.exec(schema);await db.exec(migration);
+await db.exec(fs.readFileSync(new URL('../../supabase/migrations/20261224214320_actualizar_pasajeros.sql',import.meta.url),'utf8'));
 const html=fs.readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
 const server=http.createServer(async(req,res)=>{
  try{

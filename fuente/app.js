@@ -28,7 +28,7 @@ function fechaVisible(v) {
   const hoy = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Bogota', year:'numeric', month:'2-digit', day:'2-digit'}).format(Date.now());
   return v.fechaISO === hoy ? 'Hoy, ' + dia({}) : dia({weekday:'short'});
 }
-const nombreVuelo = v => [v.aerolinea + ' ' + v.vuelo, rutasVuelo(v), fechaVisible(v).replace('Hoy, ', 'hoy ')].filter(Boolean).join(', ');
+const nombreVuelo = v => [[v.aerolinea, v.vuelo].filter(Boolean).join(' '), rutasVuelo(v), fechaVisible(v).replace('Hoy, ', 'hoy ')].filter(Boolean).join(', ');
 const totalABordo = v => v?.pax.reduce((n,p) => n + Number(!!p.hora), 0) ?? 0;
 // CSV/TSV para hojas de cálculo: no convertir un dato importado en una fórmula.
 const datoPlano = v => {
@@ -36,8 +36,8 @@ const datoPlano = v => {
   return /^\s*[=+@-]/.test(t) ? "'" + t : t;
 };
 function exportarVuelo(v) {
-  const tabla = [['N', 'Pasajero', 'Reserva', 'Clase', 'Trayecto', 'Nota', 'Estado', 'Hora (Colombia)'],
-    ...v.pax.map(p => [p.n, p.nombre, p.reserva, p.clase, p.ruta, p.nota, p.hora ? 'A bordo' : 'Pendiente', p.hora ? hhmm(p.hora) : ''])];
+  const tabla = [['ORD', 'Pasajero', 'Asiento', 'Check-in web', 'Reserva', 'Clase', 'Trayecto', 'Nota', 'Estado', 'Hora (Colombia)'],
+    ...v.pax.map(p => [p.n, p.nombre, p.silla, p.web ? 'Sí' : '', p.reserva, p.clase, p.ruta, p.nota, p.hora ? 'A bordo' : 'Pendiente', p.hora ? hhmm(p.hora) : ''])];
   const csv = tabla.map(f => f.map(x => '"' + datoPlano(x).replace(/"/g,'""') + '"').join(';')).join('\r\n');
   const a = nodo('a'), url = URL.createObjectURL(new Blob(['\uFEFF', csv], {type:'text/csv;charset=utf-8'}));
   a.href = url;
@@ -46,7 +46,7 @@ function exportarVuelo(v) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 async function copiarPendientes(v) {
-  const texto = v.pax.filter(p => !p.hora).map(p => [p.n,p.nombre,p.reserva,p.ruta].map(datoPlano).join('\t')).join('\n') || 'No hay pasajeros pendientes.';
+  const texto = v.pax.filter(p => !p.hora).map(p => [p.n + (p.web ? 'W' : ''),p.nombre,p.silla,p.reserva,p.ruta].map(datoPlano).join('\t')).join('\n') || 'No hay pasajeros pendientes.';
   if (navigator.clipboard?.writeText) {
     try { await navigator.clipboard.writeText(texto); return; } catch { /* archivo local o permiso denegado */ }
   }

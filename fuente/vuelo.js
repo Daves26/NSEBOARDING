@@ -59,6 +59,7 @@ function esRegistroValido(g) {
     Array.isArray(v.avisos) && v.avisos.every(cadena) && Array.isArray(v.pax) && v.pax.length > 0 &&
     v.pax.every(p => p && Number.isSafeInteger(p.n) && p.n > 0 &&
       ['nombre','clase','reserva','nota','ruta'].every(k => cadena(p[k])) &&
+      (p.silla === undefined || cadena(p.silla)) && (p.web === undefined || typeof p.web === 'boolean') &&
       p.nombre.trim() && Number.isSafeInteger(p.hora) && p.hora >= 0 && p.hora <= 8640000000000000);
 }
 function programarCaducidad(cuando) {
@@ -152,7 +153,7 @@ function mostrarVuelo() {
     return;
   }
   const t = vuelo.pax.length, n = totalABordo(vuelo);
-  el('vueloTitulo').textContent = [vuelo.aerolinea + ' ' + vuelo.vuelo, rutasVuelo(vuelo)].filter(Boolean).join(' ');
+  el('vueloTitulo').textContent = [vuelo.aerolinea, vuelo.vuelo, rutasVuelo(vuelo)].filter(Boolean).join(' ');
   el('vueloFecha').textContent = fechaVisible(vuelo);
   el('vueloCuenta').textContent = n === t ? 'Todos a bordo, ' + t : n + ' de ' + t + ' a bordo';
   el('barra').style.transform = 'scaleX(' + n/t + ')';
@@ -165,8 +166,14 @@ function mostrarVuelo() {
   dibujarFilas();
 }
 const palabrasBuscadas = () => normalizar(el('buscarPasajero').value).trim().split(/\s+/).filter(Boolean);
-const coincide = (i, q) => q.every(palabra => /^\d+$/.test(palabra) ?
-  String(vuelo.pax[i].n) === palabra || vuelo.pax[i].reserva.includes(palabra) : indiceTexto[i].includes(palabra));
+function coincide(i, q) {
+  const p = vuelo.pax[i];
+  return q.every(palabra => {
+    if (/^\d+$/.test(palabra)) return p.n === Number(palabra) || p.reserva.includes(palabra);
+    if (p.web && palabra.replace(/^0+/, '') === p.n + 'W') return true;
+    return p.silla === palabra || indiceTexto[i].includes(palabra);
+  });
+}
 // Al filtrar o buscar con la lista desplazada, los resultados empiezan justo bajo la barra fija.
 function subirLista() {
   const salto = el('pasajeros').getBoundingClientRect().top - el('fija').getBoundingClientRect().bottom;
@@ -194,7 +201,8 @@ function dibujarFilas() {
     const [apellido, ...nombres] = p.nombre.split('/');
     const boton = nodo('button','marca',nodo('i','',icono('M5 12.5 10 17.5 19 7')));
     boton.type = 'button'; boton.dataset.fila = i; boton.setAttribute('aria-pressed',String(!!p.hora));
-    boton.setAttribute('aria-label','A bordo: ' + persona(p.nombre) + ', fila ' + p.n + (p.ruta ? ', ' + p.ruta : ''));
+    boton.setAttribute('aria-label','A bordo: ' + persona(p.nombre) + ', orden de aceptación ' + p.n +
+      (p.web ? ', check-in web' : '') + (p.silla ? ', asiento ' + p.silla : '') + (p.ruta ? ', ' + p.ruta : ''));
     boton.onkeydown = e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
     boton.onclick = e => {
       if (token !== versionVista || editando || operando || !vigente()) return;
@@ -204,9 +212,9 @@ function dibujarFilas() {
       if (e.detail) ultimoToque = {t:Date.now(), i, x:e.clientX, y:e.clientY};
       cambiarMarca(i);
     };
-    const datos = [p.reserva, variasRutas && (p.ruta.replace('-','–') || 'sin trayecto'), NOTAS[p.nota] || p.nota,
-      p.silla && 'silla ' + p.silla, p.hora && 'subió ' + hhmm(p.hora)].filter(Boolean).join(', ');
-    fragmento.append(nodo('li','pasajero' + (p.hora ? ' abordado' : ''),nodo('span','numero',String(p.n)),
+    const datos = [p.silla && 'asiento ' + p.silla, p.reserva, variasRutas && (p.ruta.replace('-','–') || 'sin trayecto'), NOTAS[p.nota] || p.nota,
+      p.hora && 'subió ' + hhmm(p.hora)].filter(Boolean).join(', ');
+    fragmento.append(nodo('li','pasajero' + (p.hora ? ' abordado' : ''),nodo('span','numero',p.n + (p.web ? 'w' : '')),
       nodo('div','informacion',nodo('p','',nodo('b','',apellido),' ' + nombres.join(' ')),nodo('p','',datos)),boton));
   });
   if (!fragmento.childNodes.length) fragmento.append(filaVacia(q));
@@ -222,7 +230,7 @@ function vueloConFila(i, p) {
 function cambiarMarca(i) {
   const antes = vuelo.pax[i], nuevo = {...antes, hora: antes.hora ? 0 : Date.now()};
   if (nuevo.hora) nuevo.manual = true;
-  else { delete nuevo.silla; delete nuevo.manual; }
+  else delete nuevo.manual;
   const siguiente = vueloConFila(i,nuevo);
   escribir(siguiente, () => {
     vuelo = siguiente; versionVista++;

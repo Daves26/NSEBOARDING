@@ -14,22 +14,18 @@ if args.out is None:args.out=Path(tempfile.mkdtemp(prefix='nse-qa-'))
 args.out.mkdir(exist_ok=True,parents=True)
 print('Evidencias:',args.out,flush=True)
 data=args.html.read_bytes()
-fixture="""LD8840
-
-FLT:9R8840 ALL      WED 23DEC26   0D
-
-        CL CODE   ST TK § NAME
- LPZ-EOH
-    1   V  AAAAA1 HK ET   PRUEBA EJEMPLO/CARLOS ALBERTO..............
-    2   B  BBBBB2 HK EF   FICTICIO/ANA...........................(CHD)
-    3   B  BBBBB2 HK ET   FICTICIO/ANA MARIA.........................
-    4   B  BBBBB2 HK ET   INVENTADA/ROSA.............................
-    5   T  CCCCC3 HK EF   DE LA MUESTRA LARGA/JUAN DAVID.............
-    6   T  CCCCC3 HK EF   DE LA MUESTRA LARGA/JUAN CAMILO............
-                                    TTL LPZ-EOH  ABS =   6
--------------------------------------------- LPZ009RJV 23DEC26/1506Z"""
-fixture2=fixture.replace("    3   B  BBBBB2 HK ET   FICTICIO/ANA MARIA", "    3   B  DDDDD4 HK ET   FICTICIO/ANA").replace("    4   B  BBBBB2 HK ET   INVENTADA/ROSA", " EOH-BOG\n    4   B  BBBBB2 HK ET   FICTICIO/ANA")
-wrong=fixture.replace('9R8840','9R8841')
+fixture="""** PASSENGERS CHECKED **
+FLT: 8840 BRD: LPZ WED 23DEC26
+STATUS CHECK IN: OPEN   BOARDING: OPEN   PAXS: 6
+ORD  NAME                  SEAT BK OFF CODE   BOARD
+001. PRUEBA EJEMPLO/CARLOS ALBERTO 1A V EOH AAAAA1
+002w FICTICIO/ANA          1B   B  EOH BBBBB2
+003. FICTICIO/ANA MARIA    1C   B  EOH BBBBB2
+004. INVENTADA/ROSA        2A   B  EOH BBBBB2
+005. DE LA MUESTRA/JUAN DAVID 2B T EOH CCCCC3
+006. DE LA MUESTRA/JUAN CAMILO 2C T EOH CCCCC3"""
+fixture2=fixture.replace("FICTICIO/ANA MARIA    1C   B  EOH BBBBB2", "FICTICIO/ANA 1C B EOH DDDDD4").replace("INVENTADA/ROSA        2A   B  EOH", "FICTICIO/ANA 2A B BOG")
+wrong=fixture.replace('8840','8841')
 class H(BaseHTTPRequestHandler):
  def do_GET(self):
   if self.path=='/lector-pdf417.html':
@@ -69,10 +65,13 @@ def con_teclado_y_filtros():
  pg=newpg();paste(pg);r=allrows(pg);expect(r).to_have_count(6)
  b=mark(r.first);b.focus();pg.keyboard.press('Space');expect(b).to_have_attribute('aria-pressed','true');expect(boarded(pg)).to_have_count(1)
  b.focus();pg.keyboard.press('Enter');expect(b).to_have_attribute('aria-pressed','false');expect(boarded(pg)).to_have_count(0)
+ expect(r.first).to_contain_text('asiento 1A')
  sel(pg,'deshacerBoton').click();expect(boarded(pg)).to_have_count(1)
  for f,n in [('f-faltan',5),('f-abordo',1),('f-todos',6)]:
   sel(pg,f).click();expect(rows(pg)).to_have_count(n)
  search=sel(pg,'buscarPasajero');search.fill('ANA');expect(rows(pg)).to_have_count(2)
+ search.fill('1b');expect(rows(pg)).to_have_count(1);expect(rows(pg).first).to_contain_text('asiento 1B')
+ expect(rows(pg).first.locator('.numero')).to_have_text('2w')
  search.fill('AAAAA1');expect(rows(pg)).to_have_count(1);expect(rows(pg).first).to_contain_text('CARLOS')
  sel(pg,'limpiarBusqueda').click();expect(rows(pg)).to_have_count(6)
  pg.reload();r=allrows(pg);expect(r).to_have_count(6);expect(boarded(pg)).to_have_count(1);expect(mark(r.first)).to_have_attribute('aria-pressed','true')
@@ -80,7 +79,7 @@ def con_teclado_y_filtros():
 def homonimos_ruta_y_reserva():
  pg=newpg();paste(pg,fixture2);r=allrows(pg);expect(r).to_have_count(6)
  pg.locator('#buscarPasajero').fill('FICTICIO');expect(r).to_have_count(3)
- # All other data is the same for exactly two of these three; only route disambiguates.
+ expect(r.nth(2)).to_contain_text('LPZ–BOG')
  for k in range(3):
   mark(r.nth(k)).press('Enter');expect(boarded(pg)).to_have_count(1);expect(mark(r.nth(k))).to_have_attribute('aria-pressed','true');mark(r.nth(k)).press('Enter');expect(boarded(pg)).to_have_count(0)
 @register
@@ -116,15 +115,16 @@ def doble_pestana_y_borrado():
  a.reload();expect(sel(a,'textoLista')).to_be_visible();expect(sel(a,'tablero')).not_to_be_visible()
 @register
 def csv():
- pg=newpg(); malicious=fixture.replace('(CHD)','(=1+1)')
+ pg=newpg(); malicious=fixture.replace('INVENTADA/ROSA','-INVENTADA/ROSA')
  paste(pg,malicious);allrows(pg);mark(rows(pg).first).click()
  with pg.expect_download() as d:option(pg,'csvVuelo')
  dl=d.value;out=args.out/'vuelo-ficticio.csv';dl.save_as(str(out))
- s=out.read_text(encoding='utf-8-sig');dialect=csvmod.Sniffer().sniff(s[:150],delimiters=',;\t')
+ s=out.read_text(encoding='utf-8-sig');dialect=csvmod.Sniffer().sniff(s,delimiters=',;\t')
  cells=list(csvmod.reader(io.StringIO(s),dialect))
+ assert cells[2][2:4]==['1B','Sí'] and "'-INVENTADA" in s
  assert len(cells)==7 and 'CARLOS' in s and 'CAMILO' in s, (len(cells),s[:500])
  assert all(not re.match(r'^[=+\-@\t\r]',v.lstrip(' ')) for row in cells for v in row),cells
- current['csv']={'rows':len(cells)-1,'columns':cells[0],'formula_field': '=1+1' in s}
+ current['csv']={'rows':len(cells)-1,'columns':cells[0],'formula_field': "'-INVENTADA" in s}
 @register
 def tres_anchos():
  for w,h in [(320,680),(390,844),(1440,900)]:
@@ -164,7 +164,8 @@ def compatibilidad_guardado_anterior_y_caducidad():
  pg=newpg()
  pg.evaluate("""() => localStorage.setItem('lector-abordaje', JSON.stringify({cuando:Date.now(),vuelo:{aerolinea:'9R',vuelo:'8840',dia:357,fecha:'23DEC26',avisos:[],valida:true,pax:[{n:1,clase:'V',reserva:'AAAAA1',nombre:'PRUEBA EJEMPLO/CARLOS ALBERTO',nota:'',ruta:'LPZ-EOH',hora:Date.now(),silla:'10A',manual:false}]}}))""")
  pg.reload();allrows(pg);expect(boarded(pg)).to_have_count(1)
- open_import(pg);paste(pg,fixture);allrows(pg);expect(boarded(pg)).to_have_count(1)
+ open_import(pg);paste(pg,fixture.replace('FLT: 8840','FLT: 9R8840'));allrows(pg);expect(boarded(pg)).to_have_count(1)
+ expect(rows(pg).first).to_contain_text('asiento 1A')
  pg.evaluate("""() => {const x=JSON.parse(localStorage.getItem('lector-abordaje'));x.cuando=Date.now()-49*3600000;localStorage.setItem('lector-abordaje',JSON.stringify(x))}""")
  pg.reload();expect(sel(pg,'textoLista')).to_be_visible();assert pg.evaluate("localStorage.getItem('lector-abordaje')") is None
 @register
@@ -176,7 +177,7 @@ def fallo_guardado_no_confirma():
 
 @register
 def lista_con_avisos_pide_revision():
- pg=newpg();paste(pg,fixture.replace('ABS =   6','ABS =   7'),False)
+ pg=newpg();paste(pg,fixture.replace('PAXS: 6','PAXS: 7'),False)
  expect(dialog(pg)).to_be_visible();expect(sel(pg,'confirmarTexto')).to_contain_text('indica 7');expect(sel(pg,'tablero')).not_to_be_visible()
  sel(pg,'confirmarNo').click();expect(sel(pg,'textoLista')).to_have_value(re.compile('FLT:'))
 @register
@@ -195,7 +196,7 @@ def familia_en_busqueda():
  pg.locator('.nadie button').click();expect(rows(pg)).to_have_count(1);expect(boarded(pg)).to_have_count(1)
 @register
 def mensaje_no_mueve_la_lista_y_barra_fija():
- pg=newpg();larga=fixture.split('    1 ')[0]+''.join('  %3d   V  Z%05d HK ET   FICTICIO%s/PERSONA %s.......\n'%(n,n,chr(65+n%26)*3,chr(65+n//26)) for n in range(1,51))+' TTL LPZ-EOH ABS = 50'
+ pg=newpg();larga=fixture.split('001.')[0].replace('PAXS: 6','PAXS: 50')+''.join('%03d. FICTICIO%s/PERSONA %s %dA V EOH Z%05d\n'%(n,chr(65+n%26)*3,chr(65+n//26),n,n) for n in range(1,51))
  paste(pg,larga);allrows(pg);expect(rows(pg)).to_have_count(50);antes=rows(pg).nth(2).bounding_box()['y'];mark(rows(pg).first).click()
  expect(sel(pg,'deshacerBoton')).to_be_visible();assert rows(pg).nth(2).bounding_box()['y']==antes
  pg.evaluate('scrollTo(0,document.body.scrollHeight)');pg.wait_for_timeout(100)

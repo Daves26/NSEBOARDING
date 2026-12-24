@@ -124,7 +124,7 @@ dialog .mandos{justify-content:flex-end}
   <section id="carga" aria-labelledby="tituloCarga">
     <h2 id="tituloCarga">Carga la lista del vuelo</h2>
     <p id="notaEdicion" hidden>El vuelo actual no cambia hasta que confirmes la nueva lista.</p>
-    <label for="textoLista">Pégala completa, desde la línea FLT:</label>
+    <label for="textoLista">Pega la lista PASSENGERS CHECKED desde la línea FLT:</label>
     <textarea id="textoLista" rows="9" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errorLista"></textarea>
     <p id="errorLista" class="aviso" role="alert" hidden></p>
     <div class="mandos">
@@ -145,7 +145,7 @@ dialog .mandos{justify-content:flex-end}
       <div class="buscar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
         <label class="oculto" for="buscarPasajero">Buscar pasajero</label>
-        <input type="search" id="buscarPasajero" placeholder="Nombre, apellido o reserva" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <input type="search" id="buscarPasajero" placeholder="Nombre, reserva o asiento" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
         <button type="button" id="limpiarBusqueda" aria-label="Limpiar búsqueda" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="filtros" role="group" aria-label="Mostrar"><button type="button" id="f-faltan"></button><button type="button" id="f-abordo"></button><button type="button" id="f-todos"></button></div>

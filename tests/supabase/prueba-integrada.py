@@ -2,7 +2,7 @@
 """Dos navegadores y PostgreSQL en memoria, sin conexiones externas."""
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
-import tempfile, time, argparse, subprocess, sys
+import re, tempfile, time, argparse, subprocess, sys
 parser=argparse.ArgumentParser()
 parser.add_argument('--chromium',help='Ruta opcional del ejecutable Chromium')
 chromium=parser.parse_args().chromium
@@ -12,12 +12,12 @@ port=proc.stdout.readline().strip()
 if not port.isdigit():
  proc.terminate(); raise RuntimeError('No inició el servidor de ensayo')
 URL='http://127.0.0.1:'+port+'/'
-fixture="""LD8840
-FLT:9R8840 ALL      THU 24DEC26   0D
- LPZ-EOH
-    1   V  QAQAQ1 HK ET   PRUEBA MIGRACION/UNO....................
-    2   V  QAQAQ2 HK ET   PRUEBA MIGRACION/DOS....................
-                                    TTL LPZ-EOH  ABS =   2"""
+fixture="""** PASSENGERS CHECKED **
+FLT: 8840 BRD: LPZ THU 24DEC26
+STATUS CHECK IN: OPEN   BOARDING: OPEN   PAXS: 2
+ORD  NAME                  SEAT BK OFF CODE   BOARD
+001W PRUEBA MIGRACION/UNO  1A   V  EOH QAQAQ1
+002. PRUEBA MIGRACION/DOS  1B   V  EOH QAQAQ2"""
 args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']
 try:
  with tempfile.TemporaryDirectory(prefix='nse-agent-local-') as profile,sync_playwright() as p:
@@ -35,13 +35,110 @@ try:
   def guest():
    g=p.chromium.launch_persistent_context(profile,**({'executable_path':chromium} if chromium else {}),headless=True,args=args,viewport={'width':390,'height':844},timezone_id='America/Los_Angeles');g.route('**/*',guard);return g
   g=guest();a=g.new_page();a.goto(URL+'#nse='+inv['codigo']);a.locator('#aceptarNube').click();expect(a.locator('#conexion')).to_contain_text('Invitado')
+  expect(a.locator('.datos').first).to_have_text('1A · QAQAQ1')
+  expect(a.locator('.marca i span').first).to_have_text('1w')
   assert 'PRUEBA MIGRACION' not in a.evaluate('JSON.stringify(localStorage)')
   a.locator('button.marca').first.click();expect(a.locator('#conexion')).to_contain_text('En línea');expect(o.locator('button.marca').first).to_have_attribute('aria-pressed','true',timeout=15000)
   g.close(); print('PASS invitacion y marca usando frontend y PostgreSQL real aislado',flush=True)
-  g=guest();a=g.new_page();a.goto(URL);a.get_by_role('button',name='Continuar abordaje · 9R8840').click();expect(a.locator('button.marca').first).to_have_attribute('aria-pressed','true')
+  g=guest();a=g.new_page();a.goto(URL);a.get_by_role('button',name='Continuar abordaje · 8840').click();expect(a.locator('button.marca').first).to_have_attribute('aria-pressed','true')
+  a.locator('button.marca').first.press('Enter')
+  a.locator('#confirmarSi').press('Enter')
+  expect(o.locator('button.marca').first).to_have_attribute('aria-pressed','false',timeout=15000)
+  expect(o.locator('button.marca').first).to_have_attribute('title', re.compile('asiento 1A'))
   a.locator('button.marca').nth(1).click();expect(a.locator('#conexion')).to_contain_text('En línea');expect(o.locator('button.marca').nth(1)).to_have_attribute('aria-pressed','true',timeout=15000)
   print('PASS cierre del navegador y recuperacion con base SQL real aislada',flush=True)
-  o.locator('#cancelarNube').click();o.locator('#abrirOpciones').click();o.locator('#terminarNube').click();o.locator('#confirmarSi').click();expect(o.locator('#estado')).to_contain_text('eliminado de la base de datos');expect(a.locator('#carga')).to_be_visible(timeout=15000)
+  o.locator('#cancelarNube').click()
+  a.locator('#abrirOpciones').click()
+  expect(a.locator('#otraLista')).to_be_hidden()
+  a.keyboard.press('Escape')
+  def editar():
+   o.locator('#abrirOpciones').click()
+   o.get_by_role('button',name='Actualizar pasajeros').click()
+  def revisar(texto):
+   o.locator('#textoLista').fill(texto)
+   o.locator('#usarLista').click()
+  def actualizar(texto):
+   editar();revisar(texto)
+   o.locator('#confirmarSi').click()
+   expect(o.locator('#tablero')).to_be_visible()
+  editar()
+  for invalido in [fixture.replace('8840','8841'),fixture.replace('24DEC26','25DEC26'),fixture.replace('LPZ','BOG'),fixture.replace('PAXS: 2','PAXS: 3'),fixture.replace('PAXS: 2','')]:
+   revisar(invalido);expect(o.locator('#errorLista')).to_be_visible()
+   expect(o.locator('#confirmacion')).to_be_hidden()
+  cabecera=fixture.split('001W')[0]
+  uno, dos=fixture.splitlines()[-2:]
+  tres='003. PRUEBA MIGRACION/TRES 3C B EOH QAQAQ3'
+  dos=dos.replace('1B','2B')
+  cambio=cabecera+dos+'\n'+tres
+  revisar(cambio)
+  expect(o.locator('#confirmarTexto')).to_contain_text('1 nuevo · 1 retirado · 1 cambio de asiento')
+  expect(o.locator('#confirmarTexto')).to_contain_text('1 de 1')
+  o.keyboard.press('Escape');expect(o.locator('#textoLista')).to_have_value(cambio)
+  o.locator('#usarLista').click();o.locator('#confirmarSi').click()
+  expect(o.locator('#tablero')).to_be_visible()
+  for pg in [o,a]:
+   expect(pg.locator('.datos').first).to_have_text('2B · QAQAQ2',timeout=10000)
+   expect(pg.locator('.marca').first).to_have_attribute('aria-pressed','true')
+   expect(pg.locator('.marca').last).to_have_attribute('aria-pressed','false')
+   expect(pg.locator('#estado')).to_contain_text('Listado actualizado')
+  print('PASS cambios solo para titular, misma cantidad, otra posición y asiento, conserva abordaje',flush=True)
+  g.set_offline(True)
+  a.locator('.marca').last.click()
+  expect(a.locator('#conexion')).to_contain_text('por sincronizar')
+  cuatro='004. PRUEBA MIGRACION/CUATRO 4A B EOH QAQAQ4'
+  actualizar(cabecera.replace('PAXS: 2','PAXS: 3')+tres+'\n'+dos+'\n'+cuatro)
+  g.set_offline(False)
+  for pg in [a,o]:
+   expect(pg.locator('.marca')).to_have_count(3,timeout=15000)
+   expect(pg.locator('.marca').first).to_have_attribute('aria-pressed','true',timeout=15000)
+   expect(pg.locator('.marca').nth(1)).to_have_attribute('aria-pressed','true')
+   expect(pg.locator('.marca').last).to_have_attribute('aria-pressed','false')
+   expect(pg.locator('#conexion')).to_contain_text('En línea')
+  print('PASS reconexión con marca pendiente tras reordenación y alta',flush=True)
+  editar();revisar(cabecera+tres+'\n'+cuatro)
+  expect(o.locator('#confirmarSi')).to_have_text('Revisar retiros')
+  o.locator('#confirmarSi').click()
+  expect(o.locator('#confirmarTexto')).to_contain_text('ORD 2')
+  o.locator('#confirmarSi').click()
+  expect(a.locator('.marca')).to_have_count(2,timeout=10000)
+  expect(a.locator('.marca').first).to_have_attribute('aria-pressed','true')
+  expect(a.locator('.marca').last).to_have_attribute('aria-pressed','false')
+  o.reload();expect(o.locator('#conexion')).to_contain_text('Titular')
+  o.locator('#abrirOpciones').click()
+  with o.expect_download() as descarga: o.locator('#csvVuelo').click()
+  csv=descarga.value.path().read_text(encoding='utf-8-sig')
+  assert 'Retirado con marca' in csv and 'QAQAQ2' in csv
+  assert 'PRUEBA MIGRACION' not in a.evaluate('JSON.stringify(localStorage)')
+  print('PASS baja con marca, doble revisión, CSV del titular y recarga',flush=True)
+  # Una marca que entra entre la revisión y el envío obliga a revisar la baja.
+  editar();revisar(cabecera.replace('PAXS: 2','PAXS: 1')+tres)
+  expect(o.locator('#confirmarSi')).to_have_text('Actualizar para todos')
+  a.locator('.marca').last.click()
+  expect(a.locator('#conexion')).to_contain_text('En línea')
+  o.locator('#confirmarSi').click()
+  expect(o.locator('#errorLista')).to_contain_text('Revisa de nuevo')
+  expect(a.locator('.marca')).to_have_count(2)
+  o.locator('#cancelarLista').click()
+  expect(o.locator('.marca').last).to_have_attribute('aria-pressed','true')
+  print('PASS una baja marcada durante la revisión requiere una nueva confirmación',flush=True)
+  editar();revisar(cabecera.replace('PAXS: 2','PAXS: 0'))
+  o.locator('#confirmarSi').click();o.locator('#confirmarSi').click()
+  expect(a.locator('.nadie')).to_contain_text('no hay pasajeros',timeout=10000)
+  actualizar(fixture)
+  expect(a.locator('.marca')).to_have_count(2,timeout=10000)
+  expect(a.locator('.marca[aria-pressed=true]')).to_have_count(0)
+  print('PASS lista vacía explícita y reanudación sin otro QR',flush=True)
+  g.set_offline(True)
+  a.locator('.marca').first.click()
+  expect(a.locator('#conexion')).to_contain_text('por sincronizar')
+  actualizar(cambio)
+  g.set_offline(False)
+  expect(a.locator('#estado')).to_contain_text('No se aplicó la marca del ORD 1',timeout=15000)
+  expect(a.locator('.datos').first).to_have_text('2B · QAQAQ2')
+  expect(a.locator('.marca[aria-pressed=true]')).to_have_count(0)
+  expect(o.locator('.marca[aria-pressed=true]')).to_have_count(0)
+  print('PASS aviso por marca sin conexión de un ORD retirado, sin traslado a otra fila',flush=True)
+  o.locator('#abrirOpciones').click();o.locator('#terminarNube').click();o.locator('#confirmarSi').click();expect(o.locator('#estado')).to_contain_text('eliminado de la base de datos');expect(a.locator('#carga')).to_be_visible(timeout=15000)
   assert not a.evaluate("Object.keys(localStorage).filter(k=>k.includes(':invitado:'))")
   print('PASS titular finaliza y permiso persistente desaparece',flush=True)
   g.close();b.close()

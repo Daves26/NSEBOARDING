@@ -1,6 +1,6 @@
 # NSE Boarding · Control de abordaje
 
-Checklist manual para el personal de puerta. Carga el listado de pasajeros usado habitualmente y marca a cada persona cuando ingrese. No usa la cámara ni escanea pasabordos. Una marca registra una acción del operador, no comprueba la identidad ni autoriza el abordaje.
+Checklist manual para el personal de puerta. Carga el listado de pasajeros con check-in de KIU y marca a cada persona cuando ingrese. No usa la cámara ni escanea pasabordos. Una marca registra una acción del operador, no comprueba la identidad ni autoriza el abordaje.
 
 ## Versión publicada
 
@@ -10,18 +10,27 @@ La aplicación activa está en [NSE Boarding en Vercel](https://nseboarding.verc
 
 ### Uso en puerta
 
-1. Pega el listado del vuelo o abre el archivo de texto (.txt). Revisa que el vuelo y el número de pasajeros coincidan.
-2. Busca a cada persona y marca su ingreso. Comprueba los datos de la fila cuando haya homónimos. Usa «Deshacer» si te equivocas.
+1. Pega **PASSENGERS CHECKED** desde `FLT:` o abre el archivo de texto (.txt). Incluye `BRD`, la fecha, el total `PAXS` y la cabecera `ORD NAME SEAT BK OFF CODE BOARD`. Comprueba el vuelo y el total. La app ya no importa el listado general de reservas.
+2. Identifica a cada persona por nombre, asiento y reserva. `ORD` indica el orden de aceptación y `W` indica check-in web. El signo `+` identifica un nombre recortado. Marca el abordaje manualmente en puerta, incluso si `BOARD` trae datos. Si cambia la lista antes de compartirla, usa «Cambiar lista» y revisa las marcas conservadas. Se toma el asiento del nuevo listado.
 3. Si necesitas trabajar desde varios dispositivos, abre «Opciones → Compartir vuelo». Confirma el traslado a Supabase, conserva abierta la pestaña organizadora y muestra un QR de un solo uso a cada dispositivo autorizado (vigencia de hasta 5 minutos; genera otro para conectar otro equipo).
 4. En el equipo invitado, escanea el QR y pulsa «Abrir vuelo». Si cierras Chrome, vuelve a la misma dirección en el mismo perfil y pulsa **Continuar abordaje · [vuelo]**. No necesitas otro QR. Necesitas conexión para volver a descargar la lista. Si has entrado a varios vuelos, cada uno tiene su propio botón. Las marcas pendientes se conservan sin el manifiesto y vuelven a enviarse al reconectar; verifica «En línea» antes de finalizar.
 5. Antes de finalizar, comprueba que todos los equipos estén en línea y tengan las mismas marcas. Exporta el CSV si lo requiere el procedimiento. El organizador debe usar «Finalizar para todos»; salir de un equipo no finaliza el vuelo compartido.
+
+### Actualizar un vuelo compartido
+
+En la pestaña que genera los QR, abre **Opciones → Actualizar pasajeros**, pega el PLC completo y pulsa **Revisar cambios**. Comprueba altas, retiros, asientos y marcas. Pulsa **Actualizar para todos**. Solo la sesión titular tiene permiso de actualización. Los equipos invitados reciben el cambio en su siguiente consulta, al volver a la pestaña o al recuperar la conexión. Los permisos y los QR vigentes conservan sus plazos.
+
+- Se exige el mismo vuelo, fecha y origen. Las filas legibles deben coincidir con `PAXS`. Se permiten saltos en `ORD`. Para retirar a todos debe figurar explícitamente `PAXS: 0` y la cabecera de columnas.
+- Se mantienen la marca y la hora de cada aceptación identificada por ORD, nombre, reserva y trayecto, incluso si cambia de posición o asiento. Un nuevo ORD comienza pendiente. Verifica los posibles nuevos check-ins.
+- Si se retira a alguien a bordo, el titular revisa sus datos y confirma una segunda vez. Sus marcas salen del total activo y permanecen en el CSV del titular como «Retirado con marca» hasta el cierre o vencimiento. Si un equipo marca durante la revisión a alguien que se iba a retirar, la actualización se detiene para revisar ese cambio.
+- Si un equipo sin conexión intenta sincronizar una marca de una aceptación retirada, recibe un aviso para verificar el ingreso. No se asigna esa marca a otro pasajero.
 
 ### Dos modos y protección de datos
 
 - **Local:** el listado y las marcas quedan en el almacenamiento del navegador (vigencia de 48 horas desde el último guardado). La comprobación de vencimiento sucede al abrir o usar la aplicación; el navegador cerrado no ejecuta el borrado en segundo plano.
 - **Compartido:** la lista y las marcas se trasladan al proyecto NSEBOARDING de Supabase por un máximo de 48 horas. La aplicación intenta retirar la copia local al compartir. El acceso se realiza mediante invitaciones temporales de un solo uso y pases de sesión, sin cuentas individuales. Trata los QR como credenciales. La conexión requiere HTTPS e internet. No compartas rosters reales sin aprobación del responsable del tratamiento de datos.
 - **Acceso del invitado:** el servidor calcula la próxima medianoche de Colombia (`America/Bogota`) al aceptar el QR, sin depender del huso horario del celular. Un acceso aceptado a las 23:58 sirve dos minutos, no 24 horas. Finalizar el vuelo o alcanzar su caducidad lo invalida antes. El titular mantiene su acceso original en la pestaña; la nueva persistencia no se le aplica.
-- El navegador invitado conserva únicamente el pase, el identificador y número del vuelo, la hora límite y las operaciones pendientes (fila, hora, versión); el manifiesto compartido no se escribe en el almacenamiento persistente. Si borras los datos del sitio, usas otro perfil/dominio o cierras todo el modo incógnito, necesitarás otro QR. «Salir en este equipo» u «Olvidar acceso» quitan el permiso de ese perfil. Si hay marcas pendientes, sincronízalas antes. El servidor hace caducar el pase aunque Chrome esté cerrado; el navegador retira la copia caducada al abrir o usar la página.
+- El navegador invitado conserva únicamente el pase, el identificador y número del vuelo, la hora límite y las operaciones pendientes (identificador de aceptación, ORD, fila, hora y versión); el manifiesto compartido no se escribe en el almacenamiento persistente. Si borras los datos del sitio, usas otro perfil/dominio o cierras todo el modo incógnito, necesitarás otro QR. «Salir en este equipo» u «Olvidar acceso» quitan el permiso de ese perfil. Si hay marcas pendientes, sincronízalas antes. El servidor hace caducar el pase aunque Chrome esté cerrado; el navegador retira la copia caducada al abrir o usar la página.
 - Los CSV exportados no caducan automáticamente. Protégelos y elimínalos según el procedimiento interno. Utiliza exclusivamente datos ficticios en pruebas, capturas e incidencias.
 
 ## Copia local independiente (sin QR)
@@ -55,9 +64,13 @@ Antes de publicar cambios, ensaya con datos ficticios: importar, buscar, marcar,
 
 ### Base de datos y migraciones
 
+En una base nueva, aplica [actualizar_pasajeros](supabase/migrations/20261224214320_actualizar_pasajeros.sql) después de `invitados_medianoche` y antes de publicar el nuevo HTML. La migración asigna identificadores a las aceptaciones existentes y conserva los accesos. Actualiza el cliente en todos los equipos antes del primer cambio de lista. Las versiones anteriores que envían marcas solo por posición quedan bloqueadas en vuelos que ya cambiaron de lista.
+
+La operación `actualizar` de `nse_vuelo` comprueba el pase titular, la edición del PLC y las bajas confirmadas bajo el mismo bloqueo de fila que las marcas. La lista se descarga al entrar y cuando cambia su edición. Las operaciones pendientes incluyen el identificador de aceptación, ORD, índice, versión y hora, sin nombres ni reservas.
+
 Supabase conserva las listas compartidas en un esquema privado `nse`. El cliente se comunica con la función `public.nse_vuelo`; el servidor comprueba los pases y sus vencimientos antes de permitir leer o modificar marcas. La nueva tabla `nse.pases_invitados` almacena huellas de los permisos y su hora límite, no las credenciales en texto plano. Las invitaciones son de un solo uso; el máximo es de 16 invitados vigentes por vuelo.
 
-La migración de recuperación **ya está aplicada en producción** desde el 24 de diciembre de 2026. No la vuelvas a ejecutar sobre esa base.
+Las migraciones de recuperación y de actualización de pasajeros **ya están aplicadas en producción** desde el 24 de diciembre de 2026. No las vuelvas a ejecutar sobre esa base.
 
 | Versión registrada en Supabase | Migración |
 | --- | --- |
@@ -65,8 +78,9 @@ La migración de recuperación **ya está aplicada en producción** desde el 24 
 | `20261224024948` | `nse_limpieza` |
 | `20261224030006` | `nse_sin_cuentas` |
 | `20261224144837` | `invitados_medianoche` |
+| `20261224215053` | [`actualizar_pasajeros`](supabase/migrations/20261224214320_actualizar_pasajeros.sql) |
 
-El SQL revisado está en [`supabase/migrations/20261224144000_invitados_medianoche.sql`](supabase/migrations/20261224144000_invitados_medianoche.sql). El servicio asignó al aplicarlo la versión registrada `20261224144837`; ambos identifican la misma migración, no dos migraciones distintas. Antes de automatizar las migraciones con la CLI, reconcilia ese historial. Para otra base que ya tenga `nse_sin_cuentas`, verifica la definición previa de `nse.operar` y aplica la migración transaccional antes de publicar el nuevo cliente. El orden permite conservar la compatibilidad con la versión anterior del sitio.
+El SQL revisado está en [`supabase/migrations/20261224144000_invitados_medianoche.sql`](supabase/migrations/20261224144000_invitados_medianoche.sql). El servicio asignó al aplicarlo la versión registrada `20261224144837`; ambos identifican la misma migración, no dos migraciones distintas. Para `actualizar_pasajeros`, el archivo local lleva la fecha `20261224214320` y Supabase registró `20261224215053`. Antes de automatizar las migraciones con la CLI, reconcilia ese historial. Para otra base que ya tenga `nse_sin_cuentas`, verifica la definición previa de `nse.operar` y aplica la migración transaccional antes de publicar el nuevo cliente. El orden permite conservar la compatibilidad con la versión anterior del sitio.
 
 Los pases preexistentes no registraban su fecha de escaneo. Durante la transición se conservaron hasta la medianoche colombiana del día de aplicación, o el vencimiento del vuelo si llega antes. Si un invitado ya había perdido su pestaña y su pase antiguo, necesita un nuevo QR: no hay acceso que recuperar. El titular conserva su sesión original.
 
