@@ -4,14 +4,16 @@ Checklist manual para el personal de puerta. Carga el listado de pasajeros usado
 
 ## Versión publicada
 
-La aplicación activa está en [NSE Boarding en Vercel](https://nseboarding.vercel.app/). Vercel publica desde `main`, sirviendo exclusivamente `public/`. El HTML autocontenido `public/index.html` es la versión con QR importada de la publicación anterior: contiene estilos, fuentes, lógica de la checklist y código de sincronización. Edítalo para modificar la versión publicada; no lo sobrescribas con la compilación de la copia local.
+La aplicación activa está en [NSE Boarding en Vercel](https://nseboarding.vercel.app/). Vercel publica desde `main`, sirviendo exclusivamente `public/`. El HTML autocontenido `public/index.html` es la versión oficial con QR y recuperación de acceso: contiene estilos, fuentes, lógica de la checklist y código de sincronización. Edítalo para modificar la versión publicada; no lo sobrescribas con la compilación de la copia local.
+
+**Estado al 24 de diciembre de 2026:** mejora de recuperación por QR (`489ec9f`) integrada en `main`, publicada en Vercel y conectada a Supabase con la migración de vencimiento por invitado ya aplicada. GitHub Pages se conserva temporalmente para las sesiones anteriores; usa Vercel para generar nuevos QR.
 
 ### Uso en puerta
 
 1. Pega el listado del vuelo o abre el archivo de texto (.txt). Revisa que el vuelo y el número de pasajeros coincidan.
 2. Busca a cada persona y marca su ingreso. Comprueba los datos de la fila cuando haya homónimos. Usa «Deshacer» si te equivocas.
-3. Si necesitas trabajar desde varios dispositivos, abre «Opciones → Compartir vuelo». Confirma el traslado a Supabase, conserva abierta la pestaña organizadora y muestra un QR de un solo uso a cada dispositivo autorizado.
-4. En el equipo invitado, escanea el QR y pulsa «Abrir vuelo». Si cierras Chrome, vuelve a la misma dirección en el mismo perfil y pulsa **Continuar abordaje · [vuelo]**. No necesitas otro QR. Necesitas conexión para volver a descargar la lista. Si has entrado a varios vuelos, cada uno tiene su propio botón.
+3. Si necesitas trabajar desde varios dispositivos, abre «Opciones → Compartir vuelo». Confirma el traslado a Supabase, conserva abierta la pestaña organizadora y muestra un QR de un solo uso a cada dispositivo autorizado (vigencia de hasta 5 minutos; genera otro para conectar otro equipo).
+4. En el equipo invitado, escanea el QR y pulsa «Abrir vuelo». Si cierras Chrome, vuelve a la misma dirección en el mismo perfil y pulsa **Continuar abordaje · [vuelo]**. No necesitas otro QR. Necesitas conexión para volver a descargar la lista. Si has entrado a varios vuelos, cada uno tiene su propio botón. Las marcas pendientes se conservan sin el manifiesto y vuelven a enviarse al reconectar; verifica «En línea» antes de finalizar.
 5. Antes de finalizar, comprueba que todos los equipos estén en línea y tengan las mismas marcas. Exporta el CSV si lo requiere el procedimiento. El organizador debe usar «Finalizar para todos»; salir de un equipo no finaliza el vuelo compartido.
 
 ### Dos modos y protección de datos
@@ -47,16 +49,42 @@ python prueba-interfaz.py
 
 ## Publicación y mantenimiento
 
-La configuración de Vercel está en `vercel.json`; no hay compilación de producción ni dependencias de servidor. Los cambios de `main` se publican mediante la integración Git de Vercel. La URL de Supabase y la clave **publicable** se mantienen en el HTML del navegador; nunca incluyas claves secretas o de servicio. Los datos y migraciones de la base existente no se modificaron para cambiar el hosting.
+La configuración de Vercel está en `vercel.json`; no hay compilación de producción ni dependencias de servidor. Los cambios de `main` se publican mediante la integración Git de Vercel. La URL de Supabase y la clave **publicable** se mantienen en el HTML del navegador; nunca incluyas claves secretas o de servicio. El cambio de hosting conservó la misma base. La migración posterior de permisos por invitado añadió la caducidad a medianoche sin extender ni modificar el plazo del titular.
 
 Antes de publicar cambios, ensaya con datos ficticios: importar, buscar, marcar, deshacer, abrir la invitación en otro navegador, verificar las marcas de ambos equipos y finalizar para todos. Conserva una alternativa sin conexión. No vuelvas a publicar la antigua rama `gh-pages`; el historial de esa publicación queda integrado en `main`.
 
+### Base de datos y migraciones
 
-### Activar la recuperación de invitados
+Supabase conserva las listas compartidas en un esquema privado `nse`. El cliente se comunica con la función `public.nse_vuelo`; el servidor comprueba los pases y sus vencimientos antes de permitir leer o modificar marcas. La nueva tabla `nse.pases_invitados` almacena huellas de los permisos y su hora límite, no las credenciales en texto plano. Las invitaciones son de un solo uso; el máximo es de 16 invitados vigentes por vuelo.
 
-1. Antes de desplegar este cliente, aplica en el proyecto Supabase correspondiente la migración `supabase/migrations/20261224144000_invitados_medianoche.sql`. Es transaccional y presupone que la migración anterior `nse_sin_cuentas` ya está instalada. Verifica antes que la definición de `nse.operar` no haya cambiado desde esa versión. El cliente de producción anterior sigue funcionando con la respuesta ampliada. Si solo se publica el cliente sin actualizar la API, los invitados siguen limitados a su pestaña y reciben un aviso: no se promete un permiso duradero sin vencimiento validado en el servidor.
-2. Los pases preexistentes no registraban su fecha de escaneo. Para evitar cortar un vuelo abierto, siguen vigentes hasta la medianoche colombiana del día en que se aplica la migración, o el vencimiento previo del vuelo si llega antes. Si el invitado ya perdió su pestaña antigua debe recibir un nuevo QR: no se puede recuperar un pase que ya no existe en su dispositivo. El pase del titular no cambia.
-3. En una instancia de pruebas comprueba con dos personas ficticias: aceptar un QR, cerrar y reabrir el proceso de Chrome, continuar, marcar, confirmar en el equipo titular y finalizar. Usa el mismo dominio en cada paso. No cambies de dominio ni el modo de almacenamiento de un equipo durante un abordaje real. Si necesitas revertir la interfaz, conserva la migración: volver únicamente al cliente anterior mantiene el límite del servidor.
+La migración de recuperación **ya está aplicada en producción** desde el 24 de diciembre de 2026. No la vuelvas a ejecutar sobre esa base.
+
+| Versión registrada en Supabase | Migración |
+| --- | --- |
+| `20261224024947` | `nse_vuelos` |
+| `20261224024948` | `nse_limpieza` |
+| `20261224030006` | `nse_sin_cuentas` |
+| `20261224144837` | `invitados_medianoche` |
+
+El SQL revisado está en [`supabase/migrations/20261224144000_invitados_medianoche.sql`](supabase/migrations/20261224144000_invitados_medianoche.sql). El servicio asignó al aplicarlo la versión registrada `20261224144837`; ambos identifican la misma migración, no dos migraciones distintas. Antes de automatizar las migraciones con la CLI, reconcilia ese historial. Para otra base que ya tenga `nse_sin_cuentas`, verifica la definición previa de `nse.operar` y aplica la migración transaccional antes de publicar el nuevo cliente. El orden permite conservar la compatibilidad con la versión anterior del sitio.
+
+Los pases preexistentes no registraban su fecha de escaneo. Durante la transición se conservaron hasta la medianoche colombiana del día de aplicación, o el vencimiento del vuelo si llega antes. Si un invitado ya había perdido su pestaña y su pase antiguo, necesita un nuevo QR: no hay acceso que recuperar. El titular conserva su sesión original.
+
+Si necesitas revertir la interfaz, conserva la migración: volver únicamente al cliente anterior mantiene el límite del servidor. No cambies de dominio ni el modo de almacenamiento de un equipo durante un abordaje real.
+
+### Solución de problemas
+
+| Situación | Qué hacer |
+| --- | --- |
+| Cerraste Chrome | Abre la URL de Vercel desde el mismo navegador y perfil y pulsa **Continuar abordaje**. |
+| El QR ya se usó | Si tienes guardado el acceso, continúa desde la portada. Para otro dispositivo, solicita un QR nuevo al titular. |
+| No aparece el acceso | Comprueba el dominio, perfil, vencimiento y que no se hayan borrado los datos del sitio. Si no existe un permiso válido, solicita otro QR. |
+| Sin conexión | Las marcas pendientes se conservan hasta el vencimiento. No asumas que fueron recibidas hasta ver «En línea» y coincidir con el titular. |
+| El vuelo terminó o pasó medianoche | El acceso del invitado queda invalidado. Si aún existe un vuelo legítimamente abierto, necesitará un QR nuevo. |
+
+### Pruebas realizadas
+
+Para la versión `489ec9f` se verificaron 10 escenarios de Chromium, 6 grupos de pruebas SQL con PostgreSQL aislado y una prueba integrada de dos navegadores con cierre y reapertura del perfil. Tras desplegar, se verificó la respuesta pública de Vercel y se ensayó contra Supabase la invitación, recuperación, sincronización, cálculo de la hora límite y cierre con un vuelo ficticio, retirado al terminar. No se usaron listados reales ni se certificó un teléfono físico.
 
 **Verificación aislada de servidor:** `cd tests/supabase && npm ci && npm test`. Desde esa misma carpeta, `python prueba-integrada.py --chromium /ruta/al/ejecutable` conecta el HTML real en dos navegadores de prueba con un PostgreSQL local desechable. No necesita credenciales de producción.
 
