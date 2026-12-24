@@ -184,6 +184,11 @@ dialog.retiro::backdrop{background:rgb(34 30 25 / 36%);backdrop-filter:blur(3px)
   <h1><svg class="sello" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19"/><path fill="white" d="M6 19 33 9 20 32l-3-10 11-9-13 8Z"/></svg>NSE Boarding</h1>
 </header>
 <main class="hoja">
+  <section id="accesosGuardados" aria-labelledby="tituloAccesos" hidden>
+    <h2 id="tituloAccesos">Vuelos de este equipo</h2>
+    <p class="nota">Puedes continuar sin escanear otro QR. Necesitas internet para recuperar la lista.</p>
+    <div id="botonesAcceso" class="mandos"></div>
+  </section>
   <section id="carga" aria-labelledby="tituloCarga">
     <h2 id="tituloCarga">Carga la lista del vuelo</h2>
     <p id="notaEdicion" hidden>El vuelo actual no cambia hasta que confirmes la nueva lista.</p>
@@ -2844,15 +2849,85 @@ async function copiarPendientes(v) {
 
 const SERVIDOR = {"url":"https://whoudzghaakidohmhydd.supabase.co","clave":"sb_publishable_w-txw3xW2_e45_RNEokqUQ_3NOnSrIU"};
 // Solo se inicia una sesión al compartir, retomar o aceptar una invitación.
-// El manifiesto compartido vive en memoria. Esta pestaña conserva el acceso
-// y las operaciones sin confirmar para poder recuperarlas tras una recarga.
+// El manifiesto compartido vive en memoria. El titular conserva su sesión en
+// la pestaña. Cada permiso invitado caduca en el servidor y en el navegador.
 const CLAVE_NUBE = 'nse-pase-' + SERVIDOR?.url;
+// Un registro de permiso por vinculación; ninguna lista ni nombre de pasajero.
+const PREFIJO_PASE = CLAVE_NUBE + ':invitado:';
+const PREFIJO_MARCA = CLAVE_NUBE + ':pendiente:';
+let relojAccesos;
+function clavesDe(prefijo) {
+  return Object.keys(localStorage).filter(k => k.startsWith(prefijo));
+}
+function quitarAcceso(llave) {
+  const pendientes=clavesDe(PREFIJO_MARCA + llave + ':');
+  localStorage.removeItem(PREFIJO_PASE + llave);
+  for (const k of pendientes) localStorage.removeItem(k);
+  return pendientes.length;
+}
+function paseGuardado(llave) {
+  const raw = localStorage.getItem(PREFIJO_PASE + llave);
+  if (!raw) return null;
+  let s;
+  try { s = JSON.parse(raw); } catch { /* Se elimina solo el permiso inválido. */ }
+  if (!s || typeof s.pase !== 'string' || !s.pase || typeof s.id !== 'string' ||
+      !Number.isFinite(s.vence) || s.vence <= Date.now()) {
+    if (quitarAcceso(llave)) queueMicrotask(() => estadoVuelo('Venció un acceso con marcas pendientes sin confirmar. Verifica el registro con el personal de puerta.',{fijo:true}));
+    return null;
+  }
+  return {llave,pase:s.pase,id:s.id,vence:s.vence,rotulo:s.rotulo || 'Vuelo',titular:false,cola:[]};
+}
+function cargarMarcas(s) {
+  return clavesDe(PREFIJO_MARCA + s.llave + ':').sort().map(k => {
+    const m = JSON.parse(localStorage.getItem(k));
+    if (!m || !Number.isSafeInteger(m.indice) || m.indice < 0 || !Number.isSafeInteger(m.version) ||
+        !Number.isSafeInteger(m.hora) || m.hora < 0) throw Error('guardar');
+    return {...m,k};
+  });
+}
+function escribirMarca(s,m) {
+  // Cada operación ocupa su propia clave. Una pestaña nunca sobrescribe la
+  // cola completa de otra; el servidor aplica/rechaza repeticiones por versión.
+  const k = PREFIJO_MARCA + s.llave + ':' + Date.now() + ':' + crypto.randomUUID();
+  localStorage.setItem(k,JSON.stringify({indice:m.indice,version:m.version,hora:m.hora}));
+  return {...m,k};
+}
+function dibujarAccesos() {
+  clearTimeout(relojAccesos);
+  const zona = el('accesosGuardados'), botones = el('botonesAcceso');
+  botones.replaceChildren(); zona.hidden = true;
+  if (!nubeDisponible || nube) return;
+  let proximo = Infinity;
+  try {
+    for (const k of clavesDe(PREFIJO_PASE)) {
+      const llave=k.slice(PREFIJO_PASE.length), s=paseGuardado(llave);
+      if (!s) continue;
+      proximo=Math.min(proximo,s.vence);
+      const boton=nodo('button','','Continuar abordaje · ' + s.rotulo);
+      boton.type='button'; boton.onclick=() => {
+        try {
+          const activo=paseGuardado(llave);
+          if (!activo) { dibujarAccesos(); return estadoVuelo(fallosNube.terminado,{fijo:true}); }
+          activo.cola=cargarMarcas(activo); recuperar(activo);
+        } catch { estadoVuelo(fallosNube.guardar,{fijo:true}); }
+      };
+      botones.append(boton);
+      const olvidar=nodo('button','','Olvidar acceso · ' + s.rotulo);
+      olvidar.type='button'; olvidar.onclick=() => confirmar('¿Olvidar este acceso?',
+        'Si continúas, este navegador perderá el acceso y sus marcas pendientes para este vuelo. Necesitarás otro QR.',
+        () => { try { quitarAcceso(llave); dibujarAccesos(); } catch { estadoVuelo(fallosNube.guardar,{fijo:true}); } },'Olvidar acceso',true);
+      botones.append(olvidar);
+    }
+  } catch { return; }
+  zona.hidden=!botones.childElementCount;
+  if (Number.isFinite(proximo)) relojAccesos=setTimeout(dibujarAccesos,Math.max(1,proximo-Date.now()));
+}
 const nubeDisponible = SERVIDOR && (location.protocol === 'https:' ||
   ['localhost','127.0.0.1'].includes(location.hostname));
 let nube = null, modoPanel = '', invitacion = '', ocupadoNube = false;
 let relojQr, sincronizando = false, sondeo, caducidadNube;
 const fallosNube = {
-  invitacion:'El código venció, se usó o fue reemplazado. Pide un QR nuevo.',
+  invitacion:'El QR venció, se usó o fue reemplazado. Si ya lo escaneaste aquí, cierra este aviso y elige «Continuar abordaje»; si no, pide otro QR.',
   terminado:'El vuelo terminó, caducó o ya no tienes acceso.',
   permiso:'Solo quien creó el vuelo puede realizar esta acción.',
   cambio:'La lista cambió en otro equipo o pestaña. Revisa los totales antes de continuar.',
@@ -2884,11 +2959,16 @@ async function operar(s, accion, datos = {}) {
 }
 function guardarSesion(s) {
   try {
+    if (s.llave) {
+      if (paseGuardado(s.llave)?.pase !== s.pase) throw Error('terminado');
+      return;
+    }
     const {pase,id,vence,cola} = s;
     sessionStorage.setItem(CLAVE_NUBE,JSON.stringify({pase,id,vence,cola}));
   } catch { throw Error('guardar'); }
 }
 function opcionesNube() {
+  dibujarAccesos();
   el('conexion').hidden = !nube;
   el('compartir').hidden = !!nube && !nube.titular;
   el('etiquetaCompartir').textContent = nube ? 'Generar nuevo QR' : 'Compartir vuelo';
@@ -2905,21 +2985,33 @@ function indicarConexion() {
   el('conexion').classList.toggle('espera',!!(n || nube.error));
 }
 function sincronizado() {
+  if (nube.llave) {
+    try { nube.cola=cargarMarcas(nube); }
+    catch { estadoVuelo(fallosNube.guardar,{fijo:true}); return false; }
+  }
   if (!nube.cola.length && !nube.error) return true;
   estadoVuelo('Espera a que el vuelo esté en línea y todas las marcas estén sincronizadas.');
   return false;
 }
 function vigenteNube() {
-  if (nube.vence > Date.now()) return true;
+  if (!nube) return false;
+  if (nube.vence > Date.now()) {
+    if (!nube.llave) return true;
+    try { if (paseGuardado(nube.llave)?.pase === nube.pase) return true; }
+    catch { desconectar(fallosNube.guardar,false); return false; }
+  }
   desconectar(fallosNube.terminado);
   return false;
 }
-function desconectar(mensaje) {
+function desconectar(mensaje,olvidar=true) {
   const anterior = nube;
   nube = null;
   clearTimeout(sondeo); clearTimeout(caducidadNube);
-  if (anterior?.cola.length) mensaje += ' Quedaron ' + anterior.cola.length + ' cambios sin confirmar. Verifica el registro con el personal de puerta.';
-  try { sessionStorage.removeItem(CLAVE_NUBE); } catch { mensaje += ' Cierra esta pestaña para eliminar la sesión.'; }
+  if (olvidar && anterior?.cola.length) mensaje += ' Quedaron ' + anterior.cola.length + ' cambios sin confirmar. Verifica el registro con el personal de puerta.';
+  try {
+    if (anterior?.llave) { if (olvidar) quitarAcceso(anterior.llave); }
+    else sessionStorage.removeItem(CLAVE_NUBE);
+  } catch { mensaje += ' No pude limpiar el almacenamiento. Borra los datos de este sitio si dejas el equipo.'; }
   cerrarPanel();
   el('opciones').open = false;
   el('conexion').textContent = '';
@@ -2935,10 +3027,13 @@ function programarSondeo(ms = 2000) {
 }
 function encolarMarca(indice,hora,reflejar) {
   const s = nube;
-  if (s.cola.some(m => m.indice === indice)) return;
-  s.cola.push({indice,hora,version:s.versiones[indice]});
-  try { guardarSesion(s); }
-  catch (e) { s.cola.pop(); estadoVuelo(explicar(e),{fijo:true}); return; }
+  try {
+    if (s.llave) s.cola=cargarMarcas(s);
+    if (s.cola.some(m => m.indice === indice)) return;
+    const m={indice,hora,version:s.versiones[indice]};
+    if (s.llave) { guardarSesion(s); s.cola.push(escribirMarca(s,m)); }
+    else { s.cola.push(m); try { guardarSesion(s); } catch(e) { s.cola.pop(); throw e; } }
+  } catch { estadoVuelo(fallosNube.guardar,{fijo:true}); return; }
   reflejar();
   indicarConexion();
   programarSondeo(0);
@@ -2959,7 +3054,10 @@ function ponerHoras(v, s, r) {
 }
 function recibirMarcas(s, r, enviada) {
   if (enviada && !r.horas) throw Error('servidor');
-  if (enviada) s.cola.shift();
+  if (enviada && s.llave) {
+    localStorage.removeItem(enviada.k);
+    s.cola=cargarMarcas(s);
+  } else if (enviada) s.cola.shift();
   const antes = vuelo.pax.map(p => p.hora);
   if (r.horas) ponerHoras(vuelo,s,r);
   const cambios = antes.some((h,i) => h !== vuelo.pax[i].hora);
@@ -2998,9 +3096,10 @@ async function sincronizar() {
   if (!s || !vuelo || sincronizando || ocupadoNube || !vigenteNube()) return;
   sincronizando = true;
   try {
+    if (s.llave) s.cola=cargarMarcas(s);
     const m = s.cola[0];
     const r = await operar(s, m ? 'marcar' : 'leer',m || {revision:s.revision});
-    if (s !== nube) return;
+    if (s !== nube || !vigenteNube()) return;
     recibirMarcas(s,r,m);
     s.error = '';
   } catch (e) {
@@ -3030,7 +3129,7 @@ function abrirPanel(modo) {
   const textos = {
     local:['Compartir vuelo', !SERVIDOR ? 'Esta copia funciona en modo local. Para generar un QR, configura Supabase y publica la versión conectada de NSE Boarding.' : 'Abre NSE Boarding en su dirección HTTPS publicada para compartir el vuelo.'],
     crear:['Compartir vuelo', 'Vas a trasladar la lista y las marcas a Supabase durante un máximo de 48 horas. Mantén esta pestaña abierta para gestionar el vuelo. Usa solo datos autorizados por tu empresa.', 'Compartir y ver QR'],
-    unir:['Unirme al vuelo', 'Abre la lista en este dispositivo para marcar abordajes. Comprueba el vuelo y el trayecto antes de empezar.', 'Abrir vuelo'],
+    unir:['Unirme al vuelo', 'Al abrir el vuelo, este navegador recordará tu acceso hasta la medianoche de hoy (hora de Colombia), o antes si termina o vence el vuelo. Usa solo un equipo autorizado.', 'Abrir vuelo'],
     qr:['Conectar un celular', 'Escanea el QR con la cámara del celular. Quien lo use podrá ver los pasajeros y marcar abordajes. Muéstralo solo al personal autorizado.', 'Nuevo QR'],
     abrir:['Recuperar vuelo', 'Conectando con Supabase…', 'Reintentar'],
   };
@@ -3040,7 +3139,7 @@ function abrirPanel(modo) {
   el('errorNube').hidden = el('invitacion').hidden = true;
   el('aceptarNube').hidden = !boton;
   el('aceptarNube').textContent = boton || '';
-  el('cancelarNube').textContent = modo === 'abrir' ? 'Salir' : ['crear','unir'].includes(modo) ? 'Cancelar' : 'Cerrar';
+  el('cancelarNube').textContent = modo === 'abrir' ? (nube?.llave ? 'Volver al inicio' : 'Salir') : ['crear','unir'].includes(modo) ? 'Cancelar' : 'Cerrar';
   if (!panel.open) panel.showModal();
 }
 function ocultarQr(texto) {
@@ -3076,7 +3175,24 @@ function prepararSesion(s,r) {
   if (!esRegistroValido({cuando:Date.now(),vuelo:r.lista}) || !Number.isFinite(Date.parse(r.vence))) throw Error('lista');
   if (r.pase) s.pase = r.pase;
   if (!s.pase || !r.id) throw Error('servidor');
-  Object.assign(s,{id:r.id,vence:Date.parse(r.vence),titular:r.titular,error:''});
+  const limite=Date.parse(r.acceso_hasta), persistir=r.titular === false && Number.isFinite(limite);
+  const vence=persistir ? Math.min(limite,Date.parse(r.vence)) : Date.parse(r.vence);
+  if (vence <= Date.now() || (s.llave && (!persistir || paseGuardado(s.llave)?.pase !== s.pase))) throw Error('terminado');
+  Object.assign(s,{id:r.id,vence,titular:r.titular,error:''});
+  if (persistir && !s.llave) {
+    // También actualiza sesiones de invitado previamente guardadas en su pestaña.
+    const llave=crypto.randomUUID(), rotulo=(r.lista.aerolinea + r.lista.vuelo).slice(0,24);
+    const antiguas=s.cola.slice();
+    try {
+      for (const m of antiguas) escribirMarca({llave},m);
+      localStorage.setItem(PREFIJO_PASE+llave,JSON.stringify({id:s.id,pase:s.pase,vence,rotulo}));
+      s.llave=llave; s.rotulo=rotulo; s.cola=cargarMarcas(s);
+      try { sessionStorage.removeItem(CLAVE_NUBE); } catch { /* Sin copia previa. */ }
+    } catch {
+      try { quitarAcceso(llave); } catch { /* No hay acceso a localStorage. */ }
+      delete s.llave; s.cola=antiguas; s.soloPestana=true;
+    }
+  } else if (!r.titular && !s.llave) s.soloPestana=true;
   ponerHoras(r.lista,s,r);
   guardarSesion(s);
 }
@@ -3087,7 +3203,7 @@ function entrar(s,r) {
   caducidadNube = setTimeout(vigenteNube,Math.max(1,s.vence-Date.now()));
   cerrarPanel();
   activarLista(r.lista);
-  estadoVuelo('');
+  estadoVuelo(s.soloPestana ? 'Este navegador no pudo recordar el acceso. Mantén esta pestaña abierta; si la cierras necesitarás otro QR.' : '', {fijo:!!s.soloPestana});
   indicarConexion();
   scrollTo(0,0);
 }
@@ -3104,12 +3220,12 @@ async function ejecutarPanel() {
     const s = nube || {cola:[]};
     if (modo !== 'abrir') {
       if (!nube && !vigente()) throw Error('cambio');
-      guardarSesionPrueba();
+      guardarSesionPrueba(modo);
     }
     if (modo === 'crear' && (token !== versionVista || !vuelo || !vigente())) throw Error('cambio');
     const datos = modo === 'crear' ? {lista:vuelo} : modo === 'unir' ? {codigo:invitacion} : {};
     const r = await operar(s,modo,datos);
-    if (modoPanel !== modo) return;
+    if (modoPanel !== modo || (modo==='abrir' && nube !== s)) return;
     prepararSesion(s,r);
     if (modo === 'crear') {
       // Eliminar únicamente la copia que se compartió. Respetar ediciones en otra pestaña.
@@ -3130,13 +3246,17 @@ async function ejecutarPanel() {
     programarSondeo(0);
   }
 }
-function guardarSesionPrueba() {
-  try { sessionStorage.setItem(CLAVE_NUBE + '-prueba','1'); sessionStorage.removeItem(CLAVE_NUBE + '-prueba'); }
+function guardarSesionPrueba(modo) {
+  try {
+    const almacen=modo==='unir' ? localStorage : sessionStorage;
+    almacen.setItem(CLAVE_NUBE + '-prueba','1'.repeat(700)); almacen.removeItem(CLAVE_NUBE + '-prueba');
+  }
   catch { throw Error('guardar'); }
 }
 function cancelarPanel() {
   if (ocupadoNube) return;
   if (nube && modoPanel === 'abrir') {
+    if (nube.llave) return desconectar('Tu acceso sigue disponible en este navegador.',false);
     if (nube.cola.length && !window.confirm('Hay cambios sin sincronizar. Si sales se perderán. ¿Salir de todas formas?')) return;
     return desconectar('Saliste en este equipo.');
   }
@@ -3152,6 +3272,16 @@ async function finalizarNube(s, revision) {
   } catch (e) { estadoVuelo(explicar(e),{fijo:true}); }
   finally { ocupadoNube = false; programarSondeo(0); }
 }
+function recuperar(s) {
+  nube=s;
+  programarCaducidad(0);
+  activarLista(null);
+  if (!vigenteNube()) return;
+  clearTimeout(caducidadNube);
+  caducidadNube=setTimeout(vigenteNube,Math.max(1,s.vence-Date.now()));
+  abrirPanel('abrir');
+  ejecutarPanel();
+}
 function iniciarNube() {
   el('panelNube').oncancel = e => { e.preventDefault(); cancelarPanel(); };
   el('cancelarNube').onclick = cancelarPanel;
@@ -3163,21 +3293,40 @@ function iniciarNube() {
   };
   el('salirNube').onclick = () => {
     if (!nube) return;
-    if (nube.cola.length) return estadoVuelo('Todavía quedan cambios por enviar. Espera a que aparezca «En línea» antes de salir.',{fijo:true});
+    const actual=nube;
+    const permiteSalir=() => {
+      if (actual!==nube) return false;
+      if (actual.llave) {
+        try { actual.cola=cargarMarcas(actual); } catch { estadoVuelo(fallosNube.guardar,{fijo:true}); return false; }
+      }
+      if (!actual.cola.length) return true;
+      estadoVuelo('Todavía quedan cambios por enviar. Espera a que aparezca «En línea» antes de salir.',{fijo:true});
+      return false;
+    };
+    if (!permiteSalir()) return;
     const mensaje = nube.titular
       ? 'Si sales, perderás el control de este vuelo. Los celulares seguirán conectados hasta su vencimiento. Para cerrar el vuelo en todos los equipos, cancela y elige «Finalizar para todos».'
-      : 'Los demás equipos seguirán conectados. Para volver, pide otro QR.';
-    confirmar('¿Salir en este equipo?', mensaje, () => desconectar('Saliste del vuelo en este equipo.'),'Salir',nube.titular);
+      : 'Se olvidará este acceso en todas las pestañas de este navegador. Los demás equipos seguirán conectados. Para volver, pide otro QR.';
+    confirmar('¿Salir en este equipo?', mensaje, () => { if (permiteSalir()) desconectar('Saliste del vuelo en este equipo.'); },'Salir',nube.titular);
   };
   el('terminarNube').onclick = () => {
     if (!nube?.titular || !sincronizado()) return;
     const s = nube, revision = s.revision;
     confirmar('¿Finalizar para todos?', nombreVuelo(vuelo) + '. Se eliminarán la lista y las marcas. Comprueba que todos los equipos estén en línea y descarga antes el CSV si lo necesitas.', () => finalizarNube(s,revision),'Finalizar y borrar',true);
   };
-  if (location.hash.startsWith('#nse=')) {
-    invitacion = location.hash.slice(5);
+  function codigoEnURL() {
+    if (!location.hash.startsWith('#nse=')) return '';
+    const codigo = location.hash.slice(5);
     history.replaceState(null,'',location.pathname + location.search);
+    return codigo;
   }
+  invitacion=codigoEnURL();
+  window.addEventListener('hashchange',() => {
+    const codigo=codigoEnURL();
+    if (!codigo) return;
+    if (nube || ocupadoNube) return estadoVuelo('Esta pestaña ya tiene un vuelo. Abre el QR en otra pestaña para no interrumpirlo.',{fijo:true});
+    invitacion=codigo; abrirPanel(nubeDisponible ? 'unir' : 'local');
+  });
   if (!nubeDisponible) {
     if (invitacion) abrirPanel('local');
     return;
@@ -3189,20 +3338,22 @@ function iniciarNube() {
   window.addEventListener('beforeunload', e => {
     if (nube?.cola.length) { e.preventDefault(); e.returnValue = true; }
   });
+  window.addEventListener('storage', e => {
+    if (e.key===null || e.key.startsWith(PREFIJO_PASE)) {
+      if (nube?.llave) vigenteNube(); else dibujarAccesos();
+    }
+    if (nube?.llave && e.key?.startsWith(PREFIJO_MARCA+nube.llave+':')) programarSondeo(0);
+  });
+  window.addEventListener('pageshow',() => { if (!nube) dibujarAccesos(); });
+  document.addEventListener('visibilitychange',() => { if (!document.hidden && !nube) dibujarAccesos(); });
   let anterior;
   try { anterior = JSON.parse(sessionStorage.getItem(CLAVE_NUBE)); } catch { /* El modo local sigue disponible. */ }
   if (anterior?.id && anterior.pase && Array.isArray(anterior.cola)) {
-    nube = anterior;
-    programarCaducidad(0);
-    activarLista(null);
-    if (!vigenteNube()) return;
-    const otroQr = !!invitacion;
-    invitacion = '';
-    abrirPanel('abrir');
-    ejecutarPanel().then(() => {
-      if (otroQr && nube) estadoVuelo('Esta pestaña ya estaba vinculada. Sal de este vuelo antes de escanear otro QR.',{fijo:true});
-    });
-  } else if (invitacion) abrirPanel('unir');
+    invitacion=''; recuperar(anterior);
+  } else {
+    dibujarAccesos();
+    if (invitacion) abrirPanel('unir');
+  }
 }
 
 // Estado local. Ningún cambio se aplica a la pantalla antes de comprobar su guardado.
