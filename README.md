@@ -86,6 +86,15 @@ Los pases preexistentes no registraban su fecha de escaneo. Durante la transici�
 
 Si necesitas revertir la interfaz, conserva la migración: volver únicamente al cliente anterior mantiene el límite del servidor. No cambies de dominio ni el modo de almacenamiento de un equipo durante un abordaje real.
 
+
+### Borrar un vuelo creado por error
+
+Desde **Opciones → Borrar vuelo**, el equipo que inició el vuelo puede eliminarlo si fue cargado por error. Escribe la fecha actual de Colombia en ocho dígitos (DDMMAAAA), revisa el número de pasajeros y las marcas y confirma. Cancelar o cerrar el diálogo conserva el vuelo. Si cambia la fecha colombiana mientras el diálogo está abierto, se pide la nueva fecha.
+
+Para un vuelo compartido, solo el titular puede borrarlo. La operación elimina la lista y sus marcas, invalida los accesos QR de ese vuelo y no afecta otros vuelos. Si hubo cambios concurrentes o falta sincronización, vuelve a revisar antes de confirmar. No se puede deshacer; descarga antes el CSV si necesitas conservar el registro. Los invitados solo pueden salir de su propio equipo. **Finalizar para todos** sigue disponible para el cierre normal.
+
+Prueba de regresión con Chromium y PostgreSQL en memoria (sin datos reales): instala las dependencias de `tests/supabase` y Playwright, y ejecuta `node tests/borrar-vuelo.cjs /ruta/a/chromium` desde la raíz. La confirmación escrita protege de errores de interacción; el servidor verifica el pase del titular y la revisión antes de eliminar el vuelo.
+
 ### Solución de problemas
 
 | Situación | Qué hacer |

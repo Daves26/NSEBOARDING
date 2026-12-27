@@ -192,6 +192,10 @@ dialog{width:min(calc(100vw - 2rem),30rem);padding:1.5rem;border:0;border-radius
 dialog::backdrop{background:rgba(20,24,31,.5)}
 #confirmarTexto{margin:.75rem 0 1.25rem;overflow-wrap:anywhere;white-space:pre-line}
 dialog .mandos{justify-content:flex-end}
+#confirmarFechaBloque{margin:0 0 1.25rem}
+#confirmarFechaBloque label{display:block;font-weight:700;margin-bottom:.5rem}
+#confirmarFecha{width:100%;min-height:2.75rem;border:1px solid var(--linea);border-radius:.5rem;padding:.5rem .75rem;color:var(--tinta);background:var(--panel);font:inherit}
+#confirmarFecha:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .cambioEstado{display:none}
 dialog.retiro{width:min(calc(100% - 1.25rem),26rem);padding:1.25rem;border-radius:1.4rem;box-shadow:0 12px 48px #211d1826}
 dialog.retiro::backdrop{background:rgb(34 30 25 / 36%);backdrop-filter:blur(3px)}
@@ -306,6 +310,7 @@ dialog.retiro::backdrop{background:rgb(34 30 25 / 36%);backdrop-filter:blur(3px)
 <dialog id="confirmacion" aria-labelledby="confirmarTitulo" aria-describedby="confirmarTexto">
   <p class="cambioEstado">A bordo <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg> Pendiente</p>
   <h2 id="confirmarTitulo"></h2><p id="confirmarTexto"></p>
+  <div id="confirmarFechaBloque" hidden><label for="confirmarFecha" id="confirmarFechaEtiqueta"></label><input id="confirmarFecha" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="8" placeholder="DDMMAAAA"></div>
   <div class="mandos"><button type="button" id="confirmarNo" autofocus>Cancelar</button><button type="button" id="confirmarSi" class="fuerte"></button></div>
 </dialog>
 <dialog id="panelNube" aria-labelledby="tituloNube" aria-describedby="detalleNube">
@@ -3047,7 +3052,7 @@ function opcionesNube() {
   el('etiquetaCompartir').textContent = nube ? 'Generar nuevo QR' : 'Compartir vuelo';
   el('otraLista').hidden = !!nube && !nube.titular;
   el('otraLista').textContent = nube ? 'Actualizar pasajeros' : 'Cambiar lista';
-  el('cerrarVuelo').hidden = !!nube;
+  el('cerrarVuelo').hidden = !!nube && !nube.titular;
   el('salirNube').hidden = !nube;
   el('terminarNube').hidden = !nube?.titular;
 }
@@ -3382,13 +3387,13 @@ function cancelarPanel() {
   }
   cerrarPanel();
 }
-async function finalizarNube(s, revision) {
+async function finalizarNube(s, revision, borrar = false) {
   ocupadoNube = true;
   try {
     while (sincronizando) await new Promise(resolve => setTimeout(resolve,50));
-    if (s !== nube || !sincronizado()) return;
+    if (s !== nube || !s.titular || !vigenteNube() || !sincronizado()) return;
     await operar(s,'cerrar',{revision});
-    desconectar('Vuelo finalizado y eliminado de la base de datos.');
+    desconectar(borrar ? 'Vuelo borrado para todos los equipos.' : 'Vuelo finalizado y eliminado de la base de datos.');
   } catch (e) { estadoVuelo(explicar(e),{fijo:true}); }
   finally { ocupadoNube = false; programarSondeo(0); }
 }
@@ -3480,7 +3485,7 @@ function iniciarNube() {
 const CLAVE_VUELO = 'lector-abordaje', DURACION_VUELO = 48 * 60 * 60 * 1000;
 let vuelo = null, copiaLeida = null, vencimiento = 0, alarma;
 let soloMemoria = false, guardadoDanado = false, operando = false;
-let filtro = 'todos', editando = false, dialogo = null;
+let filtro = 'todos', editando = false, dialogo = null, fechaConfirmacion = '';
 const MAX_COMPACTO = 18, MAX_BYTES = 2 * 1024 * 1024;
 let serieCarga = 0, versionVista = 0, ultimoToque = null;
 let indiceTexto = [], variasRutas = false;
@@ -3500,11 +3505,30 @@ function errorCarga(texto = '') {
   el('errorLista').textContent = texto;
   el('errorLista').hidden = !texto;
 }
+function fechaColombiaConfirmacion() {
+  const partes = new Intl.DateTimeFormat('es-CO', {timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(Date.now());
+  const valor = tipo => partes.find(p => p.type === tipo).value;
+  return valor('day') + valor('month') + valor('year');
+}
+function reiniciarFechaConfirmacion() {
+  fechaConfirmacion = '';
+  el('confirmarFecha').value = '';
+  el('confirmarFechaBloque').hidden = true;
+  el('confirmarSi').disabled = confirmando;
+}
+function mostrarFechaConfirmacion() {
+  fechaConfirmacion = fechaColombiaConfirmacion();
+  el('confirmarFechaEtiqueta').textContent = 'Escribe la fecha de hoy en Colombia: ' + fechaConfirmacion + ' (DDMMAAAA)';
+  el('confirmarFecha').value = '';
+  el('confirmarFechaBloque').hidden = false;
+  el('confirmarSi').disabled = true;
+}
 function cerrarDialogo() {
   dialogo = null;
+  reiniciarFechaConfirmacion();
   if (el('confirmacion').open) el('confirmacion').close();
 }
-function confirmar(titulo, texto, accion, etiqueta, peligro = false, pasajero = null) {
+function confirmar(titulo, texto, accion, etiqueta, peligro = false, pasajero = null, confirmarFecha = false) {
   cerrarDialogo();
   el('confirmacion').classList.toggle('retiro', !!pasajero);
   el('confirmarTitulo').textContent = titulo; el('confirmarTexto').textContent = texto;
@@ -3514,6 +3538,7 @@ function confirmar(titulo, texto, accion, etiqueta, peligro = false, pasajero = 
   el('confirmarSi').textContent = etiqueta; el('confirmarSi').classList.toggle('peligro', peligro); dialogo = accion;
   // Un doble toque en la tarjeta no debe aceptar el diálogo.
   permitirToqueDesde = pasajero ? performance.now() + 350 : 0;
+  if (confirmarFecha) mostrarFechaConfirmacion();
   el('confirmacion').showModal(); el('confirmarNo').focus();
 }
 function solicitarCambio(i) {
@@ -3529,9 +3554,18 @@ function solicitarCambio(i) {
 }
 let confirmando = false, permitirToqueDesde = 0;
 el('confirmarNo').onclick = () => { if (!confirmando) cerrarDialogo(); };
-el('confirmacion').addEventListener('cancel', e => { if (confirmando) e.preventDefault(); else dialogo = null; });
+el('confirmacion').addEventListener('cancel', e => { e.preventDefault(); if (!confirmando) cerrarDialogo(); });
+el('confirmarFecha').addEventListener('input', () => {
+  if (!fechaConfirmacion || confirmando) return;
+  if (fechaConfirmacion !== fechaColombiaConfirmacion()) return mostrarFechaConfirmacion();
+  el('confirmarSi').disabled = el('confirmarFecha').value !== fechaConfirmacion;
+});
 el('confirmarSi').onclick = async e => {
   if (!dialogo || confirmando || (e.detail && performance.now() < permitirToqueDesde)) return;
+  if (fechaConfirmacion) {
+    if (fechaConfirmacion !== fechaColombiaConfirmacion()) { mostrarFechaConfirmacion(); el('confirmarFecha').focus(); return; }
+    if (el('confirmarFecha').value !== fechaConfirmacion) return;
+  }
   const accion = dialogo; confirmando = true; el('confirmarSi').disabled = true; el('confirmarNo').disabled = true;
   try { await accion(); }
   finally {
@@ -3980,13 +4014,15 @@ el('cancelarLista').onclick = () => {
   if (!vuelo || !vigente()) return; editando = false; limpiarEntrada(); mostrarVuelo(); el('abrirOpciones').focus();
 };
 el('cerrarVuelo').onclick = () => {
-  if (nube || !vuelo || !vigente()) return;
-  const token = versionVista;
+  if (!vuelo || !vigente() || (nube && (!nube.titular || !sincronizado()))) return;
+  const token = versionVista, s = nube, revision = s?.revision;
   confirmar('¿Borrar el vuelo?', nombreVuelo(vuelo) + '.\nSe borran ' + plural(vuelo.pax.length,'pasajero','pasajeros') + ' y ' +
-    plural(totalABordo(vuelo),'marca','marcas') + ' de abordaje. No se puede deshacer. Si necesitas el registro, descarga antes el CSV.', () => {
-    if (token !== versionVista) return;
+    plural(totalABordo(vuelo),'marca','marcas') + ' de abordaje.' + (s ? ' Se cerrará el vuelo para todos e invalidará sus accesos QR.' : '') +
+    ' No se puede deshacer. Si necesitas el registro, descarga antes el CSV.', () => {
+    if (token !== versionVista || s !== nube || !vigente()) return;
+    if (s) return finalizarNube(s,revision,true);
     return escribir(null, () => { activarLista(null); estadoVuelo('Vuelo borrado.'); el('textoLista').focus(); });
-  }, 'Borrar vuelo', true);
+  }, 'Borrar vuelo', true, null, true);
 };
 try { aplicarCopia(localStorage.getItem(CLAVE_VUELO)); }
 catch {
