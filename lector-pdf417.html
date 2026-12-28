@@ -182,8 +182,8 @@ dialog .mandos{justify-content:flex-end}
   <section id="carga" aria-labelledby="tituloCarga">
     <h2 id="tituloCarga">Carga la lista del vuelo</h2>
     <p id="notaEdicion" hidden>El vuelo actual no cambia hasta que confirmes la nueva lista.</p>
-    <label for="textoLista">Pega la lista PASSENGERS CHECKED desde la línea FLT:</label>
-    <textarea id="textoLista" rows="9" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errorLista"></textarea>
+    <label for="textoLista">Pega PASSENGERS CHECKED desde FLT, con la cabecera hasta NAT:</label>
+    <textarea id="textoLista" rows="9" placeholder="FLT: 9R8840  BRD: LPZ  28DEC26 · ORD NAME … G NAT." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errorLista"></textarea>
     <p id="errorLista" class="aviso" role="alert" hidden></p>
     <div class="mandos">
       <button type="button" id="usarLista" class="fuerte">Usar esta lista</button>
@@ -315,9 +315,18 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 */
-// Lista KIU: datos locales. No se infieren entradas por nombre, asiento ni posición.
+// Lista KIU en el formato actual de PASSENGERS CHECKED:
+// ORD NAME SEAT BK OFF CODE CS GS NR BOARD G NAT.
+// El + final pertenece al nombre recortado por la columna. No es otro campo:
+// el prefijo visible sigue identificando a la persona (también frente a un pasabordo).
+// BOARD nunca sustituye la marca manual de puerta.
 const MESES_KIU = Object.freeze({JAN:1, ENE:1, FEB:2, MAR:3, APR:4, ABR:4, MAY:5, JUN:6,
   JUL:7, AUG:8, AGO:8, SEP:9, SET:9, OCT:10, NOV:11, DEC:12, DIC:12});
+const CLAVES_CABECERA = Object.freeze(['ORD','NAME','SEAT','BK','OFF','CODE','CS','GS','NR','BOARD','G','NAT']);
+const CABECERA_ACTUAL = /^ORD NAME SEAT BK OFF CODE CS GS NR BOARD G NAT\.?$/;
+const NOMBRE_FILA = /^[\p{L}\p{M}.'’ -]+\/[\p{L}\p{M}.'’ -]*\+?$/u;
+const MSG_FORMATO_ANTERIOR = 'Este listado usa el formato anterior. Pega PASSENGERS CHECKED con las columnas CS, GS, NR, BOARD, G y NAT.';
+const MSG_CABECERA = 'Falta la cabecera actual de PASSENGERS CHECKED (ORD, NAME, SEAT, BK, OFF, CODE, CS, GS, NR, BOARD, G y NAT). El formato anterior ya no se acepta.';
 
 function fechaLista(valor) {
   const m = /^(\d{1,2})([A-Z]{3})(\d{2})$/i.exec(valor || '');
@@ -329,9 +338,12 @@ function fechaLista(valor) {
   return {iso: fecha.toISOString().slice(0, 10), dia: 1 + (fecha.getTime() - Date.UTC(ano, 0, 1)) / 86400000};
 }
 
-// ORD puede llevar W junto al número o después del punto. El signo + es parte
-// del nombre recortado por KIU. BOARD nunca sustituye la marca manual de puerta.
-const filaLista = /^(\d{1,3})( ?W\.?|\.(?: ?W)?) ([\p{L}\p{M}.'’ -]+\/[\p{L}\p{M}.'’ -]*?\+?) (?:(\d{1,3}[A-Z]) )?([A-Z]) ([A-Z]{3}) ([A-Z0-9]{5,6})(?: (.+))?$/u;
+function prepararLinea(linea) {
+  return String(linea).replace(/^\uFEFF/, '').normalize('NFC').replace(/\u00a0/g, ' ')
+    .replace(/[ \t]+$/g, '').replace(/\\$/, '').toUpperCase()
+    .replace(/^(\s*\d{1,3}W?)\\\./, '$1.');
+}
+const planoLista = l => l.trim().replace(/\s+/g, ' ');
 const normalLista = s => typeof s === 'string' ? s.normalize('NFC').trim().replace(/\s+/gu, ' ').toUpperCase() : '';
 function clavePasajero(p) {
   const reserva = normalLista(p?.reserva), nombre = normalLista(p?.nombre), ruta = normalLista(p?.ruta);
@@ -339,20 +351,65 @@ function clavePasajero(p) {
       !/^[^/]+\/[^/]*\p{L}[^/]*$/u.test(nombre)) return '';
   return JSON.stringify([reserva, nombre, ruta]);
 }
+function cortesCabecera(linea) {
+  const cortes = [];
+  let desde = 0;
+  for (const clave of CLAVES_CABECERA) {
+    const m = new RegExp('\\b' + clave + '\\b').exec(linea.slice(desde));
+    if (!m) return null;
+    cortes.push(desde + m.index);
+    desde += m.index + clave.length;
+  }
+  return cortes;
+}
+function campoLista(linea, cortes, i) {
+  const a = cortes[i], b = cortes[i + 1] ?? linea.length;
+  return linea.slice(a, Math.max(a, b)).trim().replace(/\s+/g, ' ');
+}
+// 001w web; 011. punto; 012. o marca suelta; también un número solo.
+function leerMarcaOrd(ord) {
+  const m = /^(\d{1,3})(?:(W)|\.(?: ?([A-Z]))?)?$/.exec(ord);
+  if (!m || !Number(m[1])) return null;
+  return {n: Number(m[1]), web: m[2] === 'W' || m[3] === 'W'};
+}
+function leerFila(linea, cortes) {
+  const ord = leerMarcaOrd(campoLista(linea, cortes, 0));
+  const nombre = campoLista(linea, cortes, 1), silla = campoLista(linea, cortes, 2);
+  const clase = campoLista(linea, cortes, 3), destino = campoLista(linea, cortes, 4);
+  const reserva = campoLista(linea, cortes, 5), board = campoLista(linea, cortes, 9);
+  const genero = campoLista(linea, cortes, 10), nat = campoLista(linea, cortes, 11);
+  if (!ord || !NOMBRE_FILA.test(nombre) || !/\p{L}/u.test(nombre.split('/')[0])) return null;
+  if (silla && !/^\d{1,3}[A-Z]$/.test(silla)) return null;
+  if (!/^[A-Z]$/.test(clase) || !/^[A-Z]{3}$/.test(destino) || !/^[A-Z0-9]{5,6}$/.test(reserva)) return null;
+  if (genero && !/^[A-Z]$/.test(genero)) return null;
+  if (!/^[A-Z]{3}$/.test(nat)) return null;
+  return {n: ord.n, web: ord.web, nombre, silla, clase, destino, reserva, board};
+}
 
 function leerLista(txt, actualizar = false) {
   const v = {aerolinea:'', vuelo:'', dia:0, fecha:'', fechaISO:'', pax:[], avisos:[], valida:false};
   const fatales = new Set(), ordenes = new Set(), claves = new Set(), repetidas = new Set();
-  let origen = '', columnas = false, total = null, cabecerasSinFecha = 0;
+  let origen = '', cortes = null, total = null, cabecerasSinFecha = 0;
   let ilegibles = 0, sinSilla = 0, sinNombreCompleto = 0, conBoard = 0;
   const lineas = typeof txt === 'string' ? txt.split(/\r\n?|\n/) : [];
   for (const linea of lineas) {
-    const l = normalLista(linea).replace(/\\$/, '').replace(/^(\d{1,3}W?)\\\./, '$1.');
-    if (!l) continue;
-    if (/^\*+ PASSENGERS\b/.test(l) && !/^\*+ PASSENGERS CHECKED\b/.test(l))
+    const l = prepararLinea(linea);
+    if (!l.trim()) continue;
+    const plano = planoLista(l);
+    if (/^\*+\s*PASSENGERS\b/.test(plano) && !/^\*+\s*PASSENGERS CHECKED\b/.test(plano))
       fatales.add('Solo se admite el listado PASSENGERS CHECKED.');
+    if (CABECERA_ACTUAL.test(plano)) {
+      const siguiente = cortesCabecera(l);
+      if (!siguiente) fatales.add(MSG_CABECERA);
+      else cortes = siguiente;
+      continue;
+    }
+    if (/^ORD NAME\b/.test(plano)) {
+      fatales.add(MSG_FORMATO_ANTERIOR);
+      continue;
+    }
     if (/\bFLT\s*:/.test(l)) {
-      columnas = false;
+      cortes = null;
       // Sin código de aerolínea, los cuatro dígitos pertenecen al vuelo.
       const m = /\bFLT *: *(?:([A-Z][A-Z0-9]|[0-9][A-Z]) *)?0*(\d{1,4}) +BRD *: *([A-Z]{3})\b/.exec(l);
       if (!m || !Number(m[2])) {
@@ -381,32 +438,30 @@ function leerLista(txt, actualizar = false) {
       total = +cuenta[1];
       continue;
     }
-    if (/^ORD NAME SEAT BK OFF CODE(?: BOARD)?$/.test(l)) {
-      columnas = true;
+    if (!/^\d/.test(l.trim())) continue;
+    if (!v.vuelo || !cortes) {
+      fatales.add(MSG_CABECERA);
       continue;
     }
-    if (!/^\d/.test(l)) continue;
-    const m = filaLista.exec(l);
-    if (!m || !+m[1] || !/\p{L}/u.test(m[3].split('/')[0])) { ilegibles++; continue; }
-    if (!v.vuelo || !columnas) {
-      fatales.add('Falta la cabecera de PASSENGERS CHECKED. Pega la lista desde FLT, incluidas las columnas ORD, NAME y SEAT.');
-      continue;
-    }
-    const [, ord, indicador, nombre, silla = '', clase, destino, reserva, board] = m;
-    const p = { n:Number(ord), web:indicador.includes('W'), nombre, silla, clase,
-      ruta:origen + '-' + destino, reserva, nota:'', hora:0 };
+    const fila = leerFila(l, cortes);
+    if (!fila) { ilegibles++; continue; }
+    const p = {n: fila.n, web: fila.web, nombre: fila.nombre, silla: fila.silla, clase: fila.clase,
+      ruta: origen + '-' + fila.destino, reserva: fila.reserva, nota:'', hora:0};
     if (ordenes.has(p.n)) fatales.add('Hay números de aceptación (ORD) repetidos. Comprueba que no hayas pegado la lista dos veces.');
     ordenes.add(p.n);
     const clave = clavePasajero(p);
     if (clave) { if (claves.has(clave)) repetidas.add(clave); claves.add(clave); }
     if (!p.silla) sinSilla++;
-    if (!/\p{L}/u.test(p.nombre.split('/')[1])) sinNombreCompleto++;
-    if (board) conBoard++;
+    if (!/\p{L}/u.test(p.nombre.split('/')[1] || '')) sinNombreCompleto++;
+    if (fila.board) conBoard++;
     v.pax.push(p);
   }
   if (cabecerasSinFecha && v.fechaISO) fatales.add('Hay cabeceras con y sin fecha. Verifica que todas las páginas correspondan al mismo día.');
-  const vacioConfirmado = actualizar && columnas && total === 0 && !ilegibles;
-  if (!v.vuelo || (!v.pax.length && !vacioConfirmado)) fatales.add('No encontré pasajeros con check-in. Pega el listado PASSENGERS CHECKED completo desde FLT.');
+  const vacioConfirmado = actualizar && !!cortes && total === 0 && !ilegibles && !fatales.size;
+  if (!v.vuelo || (!v.pax.length && !vacioConfirmado)) {
+    if (![...fatales].some(a => /formato anterior|cabecera actual|Solo se admite/.test(a)))
+      fatales.add('No encontré pasajeros con check-in. Pega el listado PASSENGERS CHECKED completo desde FLT.');
+  }
   v.avisos.push(...fatales);
   if (fatales.size) return v;
   v.origen = origen; v.paxs = total; v.ilegibles = ilegibles;

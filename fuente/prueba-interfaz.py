@@ -14,18 +14,53 @@ if args.out is None:args.out=Path(tempfile.mkdtemp(prefix='nse-qa-'))
 args.out.mkdir(exist_ok=True,parents=True)
 print('Evidencias:',args.out,flush=True)
 data=args.html.read_bytes()
-fixture="""** PASSENGERS CHECKED **
+SAMPLE=(Path(__file__).resolve().parent/'muestra-passengers-checked.txt').read_text()
+CAB=next(l for l in SAMPLE.splitlines() if 'ORD' in l and 'NAT' in l)
+def cortes(cab):
+ keys=['ORD','NAME','SEAT','BK','OFF','CODE','CS','GS','NR','BOARD','G','NAT'];out=[];desde=0
+ for k in keys:
+  i=cab.find(k,desde);out.append(i);desde=i+len(k)
+ return out
+C=cortes(CAB)
+def fila(ord,nombre,silla,bk,off,code,nat='COL',g='',board=''):
+ buf=[' ']*max(len(CAB),C[11]+len(nat))
+ def put(i,s):
+  for k,ch in enumerate(s):buf[i+k]=ch
+ for i,s in zip(C,[ord,nombre,silla,bk,off,code,'','','',board,g,nat]):put(i,s)
+ return ''.join(buf).rstrip()
+def documento(filas,total=None,flt='8840',fecha='23DEC26',brd='LPZ',dia='WED'):
+ n=len(filas) if total is None else total
+ return f"""** PASSENGERS CHECKED **
+FLT: {flt}    BRD: {brd}    {dia} {fecha}
+
+STATUS    CHECK IN: OPEN
+          BOARDING: OPEN         PAXS: {n}
+
+{CAB}
+"""+'\n'.join(filas)+('\n' if filas else '')
+pax6=[
+ fila('001.','PRUEBA EJEMPLO/CARLOS ALBERTO','1A','V','EOH','AAAAA1'),
+ fila('002w','FICTICIO/ANA','1B','B','EOH','BBBBB2'),
+ fila('003.','FICTICIO/ANA MARIA','1C','B','EOH','BBBBB2'),
+ fila('004.','INVENTADA/ROSA','2A','B','EOH','BBBBB2'),
+ fila('005.','DE LA MUESTRA/JUAN DAVID','2B','T','EOH','CCCCC3'),
+ fila('006.','DE LA MUESTRA/JUAN CAMILO','2C','T','EOH','CCCCC3')]
+fixture=documento(pax6)
+hom=pax6.copy();hom[2]=fila('003.','FICTICIO/ANA','1C','B','EOH','DDDDD4');hom[3]=fila('004.','FICTICIO/ANA','2A','B','BOG','BBBBB2')
+fixture2=documento(hom)
+amb=pax6.copy();amb[2]=fila('003.','FICTICIO/ANA','1C','B','EOH','BBBBB2')
+ambiguous=documento(amb)
+mod=pax6.copy();mod[3]=fila('004.','INVENTADA/ROSA ALICIA','2A','B','EOH','BBBBB2')
+modified=documento(mod)
+mal=[*pax6[:3],fila('004.','-INVENTADA/ROSA','2A','B','EOH','BBBBB2'),*pax6[4:]]
+malicious=documento(mal)
+wrong=documento(pax6,flt='8841')
+VIEJA="""** PASSENGERS CHECKED **
 FLT: 8840 BRD: LPZ WED 23DEC26
 STATUS CHECK IN: OPEN   BOARDING: OPEN   PAXS: 6
 ORD  NAME                  SEAT BK OFF CODE   BOARD
 001. PRUEBA EJEMPLO/CARLOS ALBERTO 1A V EOH AAAAA1
-002w FICTICIO/ANA          1B   B  EOH BBBBB2
-003. FICTICIO/ANA MARIA    1C   B  EOH BBBBB2
-004. INVENTADA/ROSA        2A   B  EOH BBBBB2
-005. DE LA MUESTRA/JUAN DAVID 2B T EOH CCCCC3
-006. DE LA MUESTRA/JUAN CAMILO 2C T EOH CCCCC3"""
-fixture2=fixture.replace("FICTICIO/ANA MARIA    1C   B  EOH BBBBB2", "FICTICIO/ANA 1C B EOH DDDDD4").replace("INVENTADA/ROSA        2A   B  EOH", "FICTICIO/ANA 2A B BOG")
-wrong=fixture.replace('8840','8841')
+002w FICTICIO/ANA          1B   B  EOH BBBBB2"""
 class H(BaseHTTPRequestHandler):
  def do_GET(self):
   if self.path=='/lector-pdf417.html':
@@ -90,7 +125,6 @@ def archivo_txt():
 @register
 def corregir_y_reemplazar():
  pg=newpg();paste(pg);r=allrows(pg);mark(r.first).click()
- modified=fixture.replace('INVENTADA/ROSA','INVENTADA/ROSA ALICIA')
  open_import(pg);paste(pg,modified,False);confirm(pg,True);expect(allrows(pg)).to_have_count(6);expect(boarded(pg)).to_have_count(1);expect(rows(pg).filter(has_text='ALICIA')).to_have_count(1)
  open_import(pg);paste(pg,wrong,False);expect(dialog(pg)).to_be_visible();pg.keyboard.press('Escape');expect(dialog(pg)).not_to_be_visible()
  if not sel(pg,'tablero').is_visible():sel(pg,'cancelarLista').click()
@@ -115,8 +149,7 @@ def doble_pestana_y_borrado():
  a.reload();expect(sel(a,'textoLista')).to_be_visible();expect(sel(a,'tablero')).not_to_be_visible()
 @register
 def csv():
- pg=newpg(); malicious=fixture.replace('INVENTADA/ROSA','-INVENTADA/ROSA')
- paste(pg,malicious);allrows(pg);mark(rows(pg).first).click()
+ pg=newpg();paste(pg,malicious);allrows(pg);mark(rows(pg).first).click()
  with pg.expect_download() as d:option(pg,'csvVuelo')
  dl=d.value;out=args.out/'vuelo-ficticio.csv';dl.save_as(str(out))
  s=out.read_text(encoding='utf-8-sig');dialect=csvmod.Sniffer().sniff(s,delimiters=',;\t')
@@ -149,7 +182,6 @@ def uso_sin_red():
 @register
 def correccion_ambigua():
  pg=newpg();paste(pg);r=allrows(pg);mark(r.nth(1)).press('Enter');expect(boarded(pg)).to_have_count(1)
- ambiguous=fixture.replace('FICTICIO/ANA MARIA','FICTICIO/ANA')
  open_import(pg);paste(pg,ambiguous,False);expect(dialog(pg)).to_be_visible();expect(sel(pg,'confirmarTexto')).to_contain_text('0 de 1');confirm(pg,True)
  expect(allrows(pg)).to_have_count(6);expect(boarded(pg)).to_have_count(0)
 @register
@@ -196,7 +228,7 @@ def familia_en_busqueda():
  pg.locator('.nadie button').click();expect(rows(pg)).to_have_count(1);expect(boarded(pg)).to_have_count(1)
 @register
 def mensaje_no_mueve_la_lista_y_barra_fija():
- pg=newpg();larga=fixture.split('001.')[0].replace('PAXS: 6','PAXS: 50')+''.join('%03d. FICTICIO%s/PERSONA %s %dA V EOH Z%05d\n'%(n,chr(65+n%26)*3,chr(65+n//26),n,n) for n in range(1,51))
+ pg=newpg();larga=documento([fila('%03d.'%n,'FICTICIO%s/PERSONA %s'%(chr(65+n%26)*3,chr(65+n//26)),'%dA'%n,'V','EOH','Z%05d'%n) for n in range(1,51)],total=50)
  paste(pg,larga);allrows(pg);expect(rows(pg)).to_have_count(50);antes=rows(pg).nth(2).bounding_box()['y'];mark(rows(pg).first).click()
  expect(sel(pg,'deshacerBoton')).to_be_visible();assert rows(pg).nth(2).bounding_box()['y']==antes
  pg.evaluate('scrollTo(0,document.body.scrollHeight)');pg.wait_for_timeout(100)
@@ -240,6 +272,24 @@ def contraste_controles():
    assert ratio>=4.5,ratios[-1]
   pg.keyboard.press('Escape');expect(sel(pg,'otraLista')).not_to_be_visible()
  current['hover']=ratios
+
+@register
+def muestra_doce_y_rechazo_del_formato_anterior():
+ pg=newpg();paste(pg,SAMPLE);r=allrows(pg);expect(r).to_have_count(12)
+ cuerpo=pg.locator('body').inner_text().upper()
+ assert '9R' in cuerpo and '8840' in cuerpo and '0 DE 12' in cuerpo
+ def fila_texto(i): return r.nth(i).inner_text().upper()
+ assert 'LONDONO' in fila_texto(0) and 'LUIS+' in fila_texto(0) and '2A' in fila_texto(0) and '1W' in fila_texto(0)
+ assert 'E+' in fila_texto(3) and '3B' in fila_texto(3)
+ assert '11' in fila_texto(10) and 'ANG+' in fila_texto(10) and '1W' not in fila_texto(10).split()
+ assert 'PATINO' in fila_texto(11) and 'ANA RO+' in fila_texto(11) and '7A' in fila_texto(11) and 'GELKWR' in fila_texto(11)
+ if sel(pg,'buscarPasajero').is_visible():
+  s=sel(pg,'buscarPasajero');s.fill('LUIS');expect(rows(pg)).to_have_count(1)
+  s.fill('ANA RO');expect(rows(pg)).to_have_count(1);expect(rows(pg).first).to_contain_text('PATINO')
+  s.fill('CJTMGV');expect(rows(pg)).to_have_count(1)
+ pg2=newpg();pg2.evaluate('localStorage.clear()');pg2.reload();paste(pg2,VIEJA,False)
+ expect(sel(pg2,'errorLista')).to_contain_text('formato anterior')
+ expect(sel(pg2,'tablero')).not_to_be_visible()
 
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=args.browser,headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])

@@ -12,12 +12,25 @@ port=proc.stdout.readline().strip()
 if not port.isdigit():
  proc.terminate(); raise RuntimeError('No inició el servidor de ensayo')
 URL='http://127.0.0.1:'+port+'/'
-fixture="""** PASSENGERS CHECKED **
-FLT: 8840 BRD: LPZ THU 24DEC26
-STATUS CHECK IN: OPEN   BOARDING: OPEN   PAXS: 2
-ORD  NAME                  SEAT BK OFF CODE   BOARD
-001W PRUEBA MIGRACION/UNO  1A   V  EOH QAQAQ1
-002. PRUEBA MIGRACION/DOS  1B   V  EOH QAQAQ2"""
+CAB=next(l for l in (Path(__file__).resolve().parents[2]/'fuente'/'muestra-passengers-checked.txt').read_text().splitlines() if 'ORD' in l and 'NAT' in l)
+def cortes(cab):
+ keys=['ORD','NAME','SEAT','BK','OFF','CODE','CS','GS','NR','BOARD','G','NAT'];out=[];desde=0
+ for k in keys:
+  i=cab.find(k,desde);out.append(i);desde=i+len(k)
+ return out
+C=cortes(CAB)
+def fila(ord,nombre,silla,bk,off,code,nat='COL'):
+ buf=[' ']*max(len(CAB),C[11]+len(nat))
+ def put(i,s):
+  for k,ch in enumerate(s):buf[i+k]=ch
+ for i,s in zip(C,[ord,nombre,silla,bk,off,code,'','','','','',nat]):put(i,s)
+ return ''.join(buf).rstrip()
+def documento(filas,total=None,flt='8840',fecha='24DEC26',brd='LPZ'):
+ n=len(filas) if total is None else total
+ return f"** PASSENGERS CHECKED **\nFLT: {flt} BRD: {brd} THU {fecha}\nSTATUS CHECK IN: OPEN   BOARDING: OPEN   PAXS: {n}\n{CAB}\n"+'\n'.join(filas)+('\n' if filas else '')
+uno,dos=fila('001w','PRUEBA MIGRACION/UNO','1A','V','EOH','QAQAQ1'),fila('002.','PRUEBA MIGRACION/DOS','1B','V','EOH','QAQAQ2')
+tres,cuatro=fila('003.','PRUEBA MIGRACION/TRES','3C','B','EOH','QAQAQ3'),fila('004.','PRUEBA MIGRACION/CUATRO','4A','B','EOH','QAQAQ4')
+fixture=documento([uno,dos],2)
 args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']
 try:
  with tempfile.TemporaryDirectory(prefix='nse-agent-local-') as profile,sync_playwright() as p:
@@ -65,11 +78,8 @@ try:
   for invalido in [fixture.replace('8840','8841'),fixture.replace('24DEC26','25DEC26'),fixture.replace('LPZ','BOG'),fixture.replace('PAXS: 2','PAXS: 3'),fixture.replace('PAXS: 2','')]:
    revisar(invalido);expect(o.locator('#errorLista')).to_be_visible()
    expect(o.locator('#confirmacion')).to_be_hidden()
-  cabecera=fixture.split('001W')[0]
-  uno, dos=fixture.splitlines()[-2:]
-  tres='003. PRUEBA MIGRACION/TRES 3C B EOH QAQAQ3'
-  dos=dos.replace('1B','2B')
-  cambio=cabecera+dos+'\n'+tres
+  dos_asiento=fila('002.','PRUEBA MIGRACION/DOS','2B','V','EOH','QAQAQ2')
+  cambio=documento([dos_asiento,tres],2)
   revisar(cambio)
   expect(o.locator('#confirmarTexto')).to_contain_text('1 nuevo · 1 retirado · 1 cambio de asiento')
   expect(o.locator('#confirmarTexto')).to_contain_text('1 de 1')
@@ -85,8 +95,7 @@ try:
   g.set_offline(True)
   a.locator('.marca').last.click()
   expect(a.locator('#conexion')).to_contain_text('por sincronizar')
-  cuatro='004. PRUEBA MIGRACION/CUATRO 4A B EOH QAQAQ4'
-  actualizar(cabecera.replace('PAXS: 2','PAXS: 3')+tres+'\n'+dos+'\n'+cuatro)
+  actualizar(documento([tres,dos_asiento,cuatro],3))
   g.set_offline(False)
   for pg in [a,o]:
    expect(pg.locator('.marca')).to_have_count(3,timeout=15000)
@@ -95,7 +104,7 @@ try:
    expect(pg.locator('.marca').last).to_have_attribute('aria-pressed','false')
    expect(pg.locator('#conexion')).to_contain_text('En línea')
   print('PASS reconexión con marca pendiente tras reordenación y alta',flush=True)
-  editar();revisar(cabecera+tres+'\n'+cuatro)
+  editar();revisar(documento([tres,cuatro],2))
   expect(o.locator('#confirmarSi')).to_have_text('Revisar retiros')
   o.locator('#confirmarSi').click()
   expect(o.locator('#confirmarTexto')).to_contain_text('ORD 2')
@@ -111,7 +120,7 @@ try:
   assert 'PRUEBA MIGRACION' not in a.evaluate('JSON.stringify(localStorage)')
   print('PASS baja con marca, doble revisión, CSV del titular y recarga',flush=True)
   # Una marca que entra entre la revisión y el envío obliga a revisar la baja.
-  editar();revisar(cabecera.replace('PAXS: 2','PAXS: 1')+tres)
+  editar();revisar(documento([tres],1))
   expect(o.locator('#confirmarSi')).to_have_text('Actualizar para todos')
   a.locator('.marca').last.click()
   expect(a.locator('#conexion')).to_contain_text('En línea')
@@ -121,7 +130,7 @@ try:
   o.locator('#cancelarLista').click()
   expect(o.locator('.marca').last).to_have_attribute('aria-pressed','true')
   print('PASS una baja marcada durante la revisión requiere una nueva confirmación',flush=True)
-  editar();revisar(cabecera.replace('PAXS: 2','PAXS: 0'))
+  editar();revisar(documento([],0))
   o.locator('#confirmarSi').click();o.locator('#confirmarSi').click()
   expect(a.locator('.nadie')).to_contain_text('no hay pasajeros',timeout=10000)
   actualizar(fixture)
