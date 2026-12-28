@@ -2,13 +2,23 @@
 const {chromium}=require('playwright');
 const {spawn}=require('node:child_process');
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 const path=require('node:path');
+const CAB=fs.readFileSync(path.join(__dirname,'../fuente/muestra-passengers-checked.txt'),'utf8').split(/\r?\n/).find(l=>l.includes('ORD')&&l.includes('NAT'));
+const CLAVES=['ORD','NAME','SEAT','BK','OFF','CODE','CS','GS','NR','BOARD','G','NAT'];
+const C=(()=>{const out=[];let desde=0;for(const k of CLAVES){const i=CAB.indexOf(k,desde);out.push(i);desde=i+k.length;}return out;})();
+function fila(ord,nombre,silla,bk,off,code){
+ const buf=Array.from({length:Math.max(CAB.length,C[11]+3)},()=>' ');
+ const put=(i,s)=>{for(let k=0;k<s.length;k++)buf[i+k]=s[k];};
+ [ord,nombre,silla,bk,off,code,'','','','','','COL'].forEach((s,i)=>put(C[i],s));
+ return buf.join('').trimEnd();
+}
 const server=spawn(process.execPath,[path.join(__dirname,'supabase','servidor-ensayo.mjs')],{stdio:['ignore','pipe','inherit']});
 const portPromise=new Promise((resolve,reject)=>{
   server.once('error',reject);server.once('exit',code=>reject(new Error('Servidor '+code)));
   server.stdout.once('data',b=>resolve(String(b).trim()));
 });
-const fixture=(flight='8840')=>['** PASSENGERS CHECKED **','FLT: '+flight+' BRD: LPZ THU 24DEC26','STATUS CHECK IN: OPEN   BOARDING: OPEN   PAXS: 2','ORD  NAME                  SEAT BK OFF CODE   BOARD','001W PRUEBA BORRADO/UNO  1A   V  EOH QAQAQ1','002. PRUEBA BORRADO/DOS  1B   V  EOH QAQAQ2'].join('\n');
+const fixture=(flight='8840')=>['** PASSENGERS CHECKED **','FLT: '+flight+' BRD: LPZ THU 24DEC26','STATUS CHECK IN: OPEN   BOARDING: OPEN   PAXS: 2',CAB,fila('001w','PRUEBA BORRADO/UNO','1A','V','EOH','QAQAQ1'),fila('002.','PRUEBA BORRADO/DOS','1B','V','EOH','QAQAQ2')].join('\n');
 const expect=(test,msg)=>assert.ok(test,msg);
 (async()=>{
  let b;

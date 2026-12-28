@@ -182,8 +182,8 @@ dialog .mandos{justify-content:flex-end}
   <section id="carga" aria-labelledby="tituloCarga">
     <h2 id="tituloCarga">Carga la lista del vuelo</h2>
     <p id="notaEdicion" hidden>El vuelo actual no cambia hasta que confirmes la nueva lista.</p>
-    <label for="textoLista">Pega la lista PASSENGERS CHECKED desde la línea FLT:</label>
-    <textarea id="textoLista" rows="9" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errorLista"></textarea>
+    <label for="textoLista">Pega PASSENGERS CHECKED desde FLT, con la cabecera hasta NAT:</label>
+    <textarea id="textoLista" rows="9" placeholder="FLT: 9R8840  BRD: LPZ  28DEC26 · ORD NAME … G NAT." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errorLista"></textarea>
     <p id="errorLista" class="aviso" role="alert" hidden></p>
     <div class="mandos">
       <button type="button" id="usarLista" class="fuerte">Usar esta lista</button>
