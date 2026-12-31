@@ -7,15 +7,15 @@ STATUS    CHECK IN: OPEN
           BOARDING: CLOSE         PAXS:  12
 
  ORD    NAME                                 SEAT BK OFF  CODE             CS  GS  NR    BOARD G  NAT.
- 001w   LONDONO SALAZAR/LUIS+                  2A V  EOH  CJTMGV                                    COL
- 002w   URIBE/CESAR                            3A Y  EOH  NVZUTH                                    COL
- 003w   GERSTER/DANIEL                         1A Q  EOH  XZFYPX                                    DEU
- 004w   OREJUELA DE ARANGO/E+                  3B Y  EOH  ZXLGGY                                F   COL
- 005w   RATHAUSER/MICHAEL                      5A B  EOH  TDXJNY                                    USA
- 006w   RATHAUSER/JULIANA                      4B B  EOH  TDXJNY                                F   USA
- 007w   RATHAUSER/SOFIA                        4C B  EOH  TDXJNY                                F   USA
- 008w   RATHAUSER/NICHOLAS                     5B B  EOH  TDXJNY                                    USA
- 009w   REY CACERES/AMINTA                     5C B  EOH  TDXJNY                                F   COL
- 010w   BEKERING/SARA                          4A B  EOH  TDXJNY                                F   ISR
- 011.   MONSALVE SANCHEZ/ANG+                  3C Y  EOH  MSSJOW                                F   COL
- 012. o PATINO GALVIS/ANA RO+                  7A Y  EOH  GELKWR                                F   COL
+ 001w   MORALES NAVARRO/IVAN+                  2A V  EOH  DCBCLF                                    COL
+ 002w   VEGA/TOMAS                             3A Y  EOH  OEWVJA                                    COL
+ 003w   KELLER/FELIX                           1A Q  EOH  RACVCH                                    DEU
+ 004w   CASTILLO DE VARGAS/M+                  3B Y  EOH  SSIYLW                                F   COL
+ 005w   BENNETT/OWEN                           5A B  EOH  RTRZLU                                    USA
+ 006w   BENNETT/HAZEL                          4B B  EOH  RTRZLU                                F   USA
+ 007w   BENNETT/CHLOE                          4C B  EOH  RTRZLU                                F   USA
+ 008w   BENNETT/ETHAN                          5B B  EOH  RTRZLU                                    USA
+ 009w   RIOS TORRES/ELENA                      5C B  EOH  RTRZLU                                F   COL
+ 010w   LEVIN/TAMAR                            4A B  EOH  RTRZLU                                F   ISR
+ 011.   CARDENAS QUINTERO/MA+                  3C Y  EOH  YVIEXP                                F   COL
+ 012. o VARGAS PINEDA/LUZ MA+                  7A Y  EOH  MQFIUY                                F   COL

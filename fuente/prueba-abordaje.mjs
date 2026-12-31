@@ -55,18 +55,18 @@ test('la muestra PASSENGERS CHECKED lee los 12 pasajeros', () => {
   assert.deepEqual([v.aerolinea, v.vuelo, v.fecha, v.fechaISO, v.dia, v.origen, v.paxs, v.ilegibles],
     ['9R','8840','28DEC26','2026-12-28',362,'LPZ',12,0]);
   assert.deepEqual(v.pax, [
-    pax(1, true, 'LONDONO SALAZAR/LUIS+', '2A', 'V', 'CJTMGV'),
-    pax(2, true, 'URIBE/CESAR', '3A', 'Y', 'NVZUTH'),
-    pax(3, true, 'GERSTER/DANIEL', '1A', 'Q', 'XZFYPX'),
-    pax(4, true, 'OREJUELA DE ARANGO/E+', '3B', 'Y', 'ZXLGGY'),
-    pax(5, true, 'RATHAUSER/MICHAEL', '5A', 'B', 'TDXJNY'),
-    pax(6, true, 'RATHAUSER/JULIANA', '4B', 'B', 'TDXJNY'),
-    pax(7, true, 'RATHAUSER/SOFIA', '4C', 'B', 'TDXJNY'),
-    pax(8, true, 'RATHAUSER/NICHOLAS', '5B', 'B', 'TDXJNY'),
-    pax(9, true, 'REY CACERES/AMINTA', '5C', 'B', 'TDXJNY'),
-    pax(10, true, 'BEKERING/SARA', '4A', 'B', 'TDXJNY'),
-    pax(11, false, 'MONSALVE SANCHEZ/ANG+', '3C', 'Y', 'MSSJOW'),
-    pax(12, false, 'PATINO GALVIS/ANA RO+', '7A', 'Y', 'GELKWR'),
+    pax(1, true, 'MORALES NAVARRO/IVAN+', '2A', 'V', 'DCBCLF'),
+    pax(2, true, 'VEGA/TOMAS', '3A', 'Y', 'OEWVJA'),
+    pax(3, true, 'KELLER/FELIX', '1A', 'Q', 'RACVCH'),
+    pax(4, true, 'CASTILLO DE VARGAS/M+', '3B', 'Y', 'SSIYLW'),
+    pax(5, true, 'BENNETT/OWEN', '5A', 'B', 'RTRZLU'),
+    pax(6, true, 'BENNETT/HAZEL', '4B', 'B', 'RTRZLU'),
+    pax(7, true, 'BENNETT/CHLOE', '4C', 'B', 'RTRZLU'),
+    pax(8, true, 'BENNETT/ETHAN', '5B', 'B', 'RTRZLU'),
+    pax(9, true, 'RIOS TORRES/ELENA', '5C', 'B', 'RTRZLU'),
+    pax(10, true, 'LEVIN/TAMAR', '4A', 'B', 'RTRZLU'),
+    pax(11, false, 'CARDENAS QUINTERO/MA+', '3C', 'Y', 'YVIEXP'),
+    pax(12, false, 'VARGAS PINEDA/LUZ MA+', '7A', 'Y', 'MQFIUY'),
   ]);
 });
 test('tolera mayúsculas, espacios duros, líneas en blanco y sangría pareja', () => {
@@ -74,7 +74,7 @@ test('tolera mayúsculas, espacios duros, líneas en blanco y sangría pareja', 
   const v = leerLista('\ufeff' + sangria.toLowerCase().replace(/ /g, '\u00a0'));
   assert.equal(v.valida, true, v.avisos.join(' | '));
   assert.equal(v.pax.length, 12);
-  assert.equal(v.pax[0].nombre, 'LONDONO SALAZAR/LUIS+');
+  assert.equal(v.pax[0].nombre, 'MORALES NAVARRO/IVAN+');
   assert.equal(v.pax[11].web, false);
   assert.equal(v.vuelo, '8840');
 });
@@ -103,11 +103,11 @@ test('marcas de ORD, columnas opcionales y nombres recortados', () => {
   assert.equal(v.pax[0].hora, 0);
   assert.ok(aviso(v, /BOARD/));
   const extra = leerLista(lista(fila({
-    ord:'004w', nombre:'OREJUELA DE ARANGO/E+', silla:'3B', bk:'Y', code:'ZXLGGY',
+    ord:'004w', nombre:'CASTILLO DE VARGAS/M+', silla:'3B', bk:'Y', code:'SSIYLW',
     cs:'AB', gs:'C', nr:'12', board:'', g:'F', nat:'COL',
   })));
   assert.deepEqual(extra.avisos, []);
-  assert.equal(extra.pax[0].nombre, 'OREJUELA DE ARANGO/E+');
+  assert.equal(extra.pax[0].nombre, 'CASTILLO DE VARGAS/M+');
   const generoRoto = leerLista(lista([
     uno(),
     fila({ord:'002.', nombre:'OTRA/PERSONA', silla:'1B', bk:'B', code:'BBBBB2', g:'FX'}),
@@ -170,7 +170,7 @@ test('actualización reordenada conserva el nombre recortado y no toca el origin
   const otra = leerLista(MUESTRA);
   assert.equal(conservar(otra, truncado), 1);
   assert.equal(otra.pax[0].hora, 50);
-  const sinMas = leerLista(MUESTRA.replace('LONDONO SALAZAR/LUIS+', 'LONDONO SALAZAR/LUIS '));
+  const sinMas = leerLista(MUESTRA.replace('MORALES NAVARRO/IVAN+', 'MORALES NAVARRO/IVAN '));
   assert.equal(conservar(sinMas, truncado), 0);
 });
 test('no heredar entre años con día ordinal igual, fechas inciertas, otros vuelos/trayectos/reservas o nombres parecidos', () => {

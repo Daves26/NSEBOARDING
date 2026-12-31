@@ -41,7 +41,7 @@ try:
   o.goto(URL);o.locator('#textoLista').fill(fixture);o.locator('#usarLista').click()
   if o.locator('#confirmacion').is_visible():o.locator('#confirmarSi').click()
   expect(o.locator('#tablero')).to_be_visible()
-  o.locator('#abrirOpciones').click();o.locator('#compartir').click()
+  o.locator('#compartir').click()
   with o.expect_response(lambda r:r.request.method=='POST' and '/rpc/nse_vuelo' in r.url and r.request.post_data_json.get('accion')=='invitar') as ir:
    o.locator('#aceptarNube').click()
   inv=ir.value.json();assert inv['codigo'];expect(o.locator('#qr')).to_be_visible()

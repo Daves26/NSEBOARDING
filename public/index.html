@@ -98,12 +98,24 @@ button:disabled{opacity:.5;cursor:default}
 
 .menu{position:relative;justify-self:end}
 .menu summary{list-style:none;height:2.75rem;width:2.75rem;justify-content:center;background:var(--fondo);display:flex;align-items:center;color:var(--accion);cursor:pointer;border-radius:var(--r)}
+.accionesVuelo button,.menu summary{transition:none}
+.accionesVuelo button:hover,.menu summary:hover{transition:background-color .15s}
 .menu summary::-webkit-details-marker{display:none}
-.menu summary:hover,.menu[open] summary{background:var(--linea)}
-.menu div{position:absolute;z-index:4;right:0;top:calc(100% + .25rem);width:15rem;background:var(--panel);border:1px solid var(--linea);border-radius:.75rem;padding:.375rem;display:grid;box-shadow:0 8px 24px rgba(20,24,31,.12)}
-.menu div button{border-color:transparent;justify-content:flex-start;text-align:left}
+.menu summary:hover{background:var(--suave)}
+.menu div{position:absolute;z-index:4;right:0;top:calc(100% + .5rem);width:min(15rem,90vw);background:var(--panel);border:1px solid var(--linea);border-radius:var(--r);padding:.375rem;display:grid;box-shadow:0 6px 20px rgb(0 0 0 / 8%)}
+.menu div button{border:0;min-height:2.75rem;padding:.5rem .75rem;border-radius:.5rem;font-size:.9375rem;justify-content:flex-start;text-align:left}
+.menu hr{border:0;border-top:1px solid var(--linea);margin:.25rem .75rem}
 #cerrarVuelo,#terminarNube{color:var(--no)}
-#compartir{font-weight:bold}
+.cabeceraVuelo{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.5rem 0}
+.datosVuelo{display:grid;gap:.125rem}
+.accionesVuelo{display:flex;align-items:center;gap:.5rem;margin-left:auto}
+#compartir{min-height:2.75rem;padding:.5rem .75rem;font-size:.875rem;color:var(--accion);background:var(--suave);border-color:var(--linea)}
+#compartir svg{width:1.125rem;height:1.125rem}
+#compartir:hover,.menu[open] summary{background:var(--linea)}
+#compartir:active{border-color:var(--borde)}
+@media(max-width:22rem){
+  #compartir{padding-inline:.5rem;gap:.375rem}
+}
 #conexion{grid-column:1/-1;display:flex;align-items:center;gap:.5rem;padding:.25rem .5rem;font-size:.875rem;color:var(--en-linea);background:var(--conexion);border-radius:.4rem}
 #conexion::before{content:"";border-radius:50%;width:.5rem;height:.5rem;background:currentColor;flex:none}
 #conexion.espera{background:var(--aviso);color:var(--espera)}
@@ -121,7 +133,7 @@ button:disabled{opacity:.5;cursor:default}
 #carga .mandos>*{flex:1 1 auto}
 #carga .nota{padding-top:1rem;border-top:1px solid var(--linea)}
 #textoLista{background:var(--suave);height:clamp(9rem,31dvh,19rem)}
-#textoLista::placeholder{color:var(--gris)}
+#textoLista::placeholder{color:var(--gris);opacity:1;white-space:pre-wrap;font-size:clamp(.75rem,3.25vw,1rem)}
 #textoLista:focus{background:var(--fondo)}
 textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding:.75rem;font:1rem/1.4 Consolas,"Roboto Mono",monospace;white-space:pre;overflow:auto;resize:vertical;color:inherit;background:var(--fondo)}
 .aviso{background:var(--aviso);border-radius:var(--r);padding:.75rem .9rem;overflow-wrap:anywhere;white-space:pre-line}
@@ -129,7 +141,7 @@ textarea{width:100%;border:1px solid var(--borde);border-radius:var(--r);padding
 
 /* Reservar el alto de los filtros sin cubrir la última fila. */
 #tablero{display:flex;flex-direction:column;min-height:calc(100vh - var(--barra-inferior));min-height:calc(100dvh - var(--barra-inferior) - env(safe-area-inset-bottom))}
-.vuelo{display:grid;grid-template-columns:1fr auto auto;align-items:center;column-gap:.5rem;flex:none}
+.vuelo{display:grid;grid-template-columns:minmax(0,1fr);flex:none}
 #vueloTitulo{font-size:1.125rem;letter-spacing:-.02em;overflow-wrap:anywhere}
 #vueloFecha{color:var(--gris);font-size:.875rem;line-height:1.15}
 .riel,#avisos{grid-column:1/-1}
@@ -218,7 +230,7 @@ dialog.retiro::backdrop{background:rgb(34 30 25 / 36%);backdrop-filter:blur(3px)
 }
 
 @media(min-width:42rem){
-  .vuelo{padding-top:.5rem}
+
 }
 @media(max-width:41.99rem){
   header{min-height:3rem}
@@ -254,8 +266,13 @@ dialog.retiro::backdrop{background:rgb(34 30 25 / 36%);backdrop-filter:blur(3px)
   <section id="carga" aria-labelledby="tituloCarga">
     <h2 id="tituloCarga">Carga la lista del vuelo</h2>
     <p id="notaEdicion" hidden>El vuelo actual no cambia hasta que confirmes la nueva lista.</p>
-    <label for="textoLista">Pega PASSENGERS CHECKED desde FLT, con la cabecera hasta NAT:</label>
-    <textarea id="textoLista" rows="9" placeholder="FLT: 9R8840  BRD: LPZ  28DEC26 · ORD NAME … G NAT." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errorLista"></textarea>
+    <label for="textoLista">Pega el listado PASSENGERS CHECKED completo (PLC).</label>
+    <textarea id="textoLista" rows="9" placeholder="PLC8840
+
+** PASSENGERS CHECKED **
+FLT: 9R8840    BRD: LPZ    WED 23OCT24
+
+..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errorLista"></textarea>
     <p id="errorLista" class="aviso" role="alert" hidden></p>
     <div class="mandos">
       <button type="button" id="usarLista" class="fuerte">Usar esta lista <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
@@ -266,22 +283,29 @@ dialog.retiro::backdrop{background:rgb(34 30 25 / 36%);backdrop-filter:blur(3px)
   </section>
   <section id="tablero" aria-labelledby="vueloTitulo" hidden>
     <div class="vuelo">
-      <h2 id="vueloTitulo" tabindex="-1"></h2>
-      <span id="vueloFecha"></span>
-      <p class="oculto" id="vueloCuenta" aria-live="polite" aria-atomic="true"></p>
-      <details class="menu" id="opciones">
-        <summary id="abrirOpciones" aria-label="Opciones" title="Opciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.5" d="M5 12h.1M12 12h.1M19 12h.1"/></svg></summary>
-        <div>
-          <button type="button" id="compartir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6"/></svg><span id="etiquetaCompartir">Compartir vuelo</span></button>
-          <button type="button" id="copiarFaltan">Copiar los que faltan</button>
-          <button type="button" id="csvVuelo">Descargar CSV</button>
-          <button type="button" id="temaMenu" data-cambiar-tema>Modo oscuro</button>
-          <button type="button" id="otraLista">Cambiar lista</button>
-          <button type="button" id="cerrarVuelo">Borrar vuelo</button>
-          <button type="button" id="salirNube" hidden>Salir en este equipo</button>
-          <button type="button" id="terminarNube" hidden>Finalizar para todos</button>
+      <div class="cabeceraVuelo">
+        <div class="datosVuelo">
+          <h2 id="vueloTitulo" tabindex="-1"></h2>
+          <span id="vueloFecha"></span>
+          <p class="oculto" id="vueloCuenta" aria-live="polite" aria-atomic="true"></p>
         </div>
-      </details>
+        <div class="accionesVuelo">
+          <button type="button" id="compartir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6"/></svg><span id="etiquetaCompartir">Compartir vuelo</span></button>
+          <details class="menu" id="opciones">
+            <summary id="abrirOpciones" aria-label="Opciones" title="Opciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.5" d="M5 12h.1M12 12h.1M19 12h.1"/></svg></summary>
+            <div>
+              <button type="button" id="copiarFaltan">Copiar los que faltan</button>
+              <button type="button" id="csvVuelo">Descargar CSV</button>
+              <button type="button" id="temaMenu" data-cambiar-tema>Modo oscuro</button>
+              <button type="button" id="otraLista">Cambiar lista</button>
+              <hr>
+              <button type="button" id="cerrarVuelo">Borrar vuelo</button>
+              <button type="button" id="salirNube" hidden>Salir en este equipo</button>
+              <button type="button" id="terminarNube" hidden>Finalizar para todos</button>
+            </div>
+          </details>
+        </div>
+      </div>
       <div class="riel" aria-hidden="true"><i id="barra"></i></div>
       <p id="conexion" role="status" hidden></p>
       <details id="avisos" class="aviso" hidden><summary id="resumenAvisos"></summary><p id="vueloAvisos"></p></details>
@@ -3511,7 +3535,7 @@ function iniciarNube() {
     if (invitacion) abrirPanel('local');
     return;
   }
-  el('notaGuardado').textContent = 'La lista se guarda en este navegador durante 48 horas. Para usarla en el celular, abre Opciones y elige «Compartir vuelo».';
+  el('notaGuardado').textContent = 'La lista se guarda en este navegador durante 48 horas. Para usarla en el celular, carga la lista y pulsa «Compartir vuelo».';
   window.addEventListener('online',() => programarSondeo(0));
   window.addEventListener('offline',() => { if (nube) { nube.error = 'Sin conexión'; indicarConexion(); } });
   document.addEventListener('visibilitychange',() => programarSondeo(0));

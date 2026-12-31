@@ -50,7 +50,6 @@ const expect=(test,msg)=>assert.ok(test,msg);
    expect(await p.locator('#confirmarSi').isEnabled(),'fecha correcta debe habilitar');
  }
  async function share(p){
-   if(!await p.locator('#opciones').evaluate(x=>x.open))await p.locator('#abrirOpciones').click();
    await p.locator('#compartir').click();
    const response=p.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/rpc/nse_vuelo')&&r.request().postDataJSON().accion==='invitar');
    await p.locator('#aceptarNube').click();
